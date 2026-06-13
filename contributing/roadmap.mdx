@@ -1,7 +1,7 @@
 ---
 title: "Spy Search Roadmap: Upcoming Features and Versions"
 sidebarTitle: "Roadmap"
-description: "The official Spy Search feature roadmap. See what shipped in v0.3 and what is planned for v0.4 (MCP, Google API, webhooks) and v0.5 (fast search, audio summary)."
+description: "The official Spy Search feature roadmap. See what shipped in v0.3 and what is planned for v0.4 and v0.5, including MCP, Google API, and audio summaries."
 ---
 
 Spy Search follows a versioned roadmap that is developed openly with the community. The current stable release is **v0.3**, shipped on **2025-06-10**. Work is ongoing toward v0.4 and v0.5.
@@ -15,7 +15,7 @@ All planned features for v0.3 have shipped:
 - [x] **User Interface** — React-based frontend for interacting with the search engine
 - [x] **PDF search support** — Query and extract content from PDF documents
 - [x] **REST API** — Programmatic access to Spy Search functionality
-- [x] **Structured logging** — Consistent, machine-readable log output
+- [x] **Log output** — Added application logging
 - [x] **Local document search (RAG)** — Retrieval-Augmented Generation over your own files
 - [x] **Report generation with PDF export** — Produce long-form, sourced reports (~2,000 words) and export them as PDFs
 - [x] **Docker deployment** — Official `docker-compose` support for easy self-hosting
@@ -64,7 +64,7 @@ A new agent that converts search reports into spoken audio summaries, making it 
 
 ## Go Web Search Module
 
-The repository includes an experimental Go-based HTTP search server in the `websearch/` directory (`websearch/main.go`). It exposes a `/search` endpoint, fetches and parses pages concurrently using [`goquery`](https://github.com/PuerkitoBio/goquery), and returns structured JSON results with per-URL elapsed timing. This module is the foundation for the compiled-language fast-search track planned in v0.5.
+The repository includes an experimental Go-based HTTP search server in the `websearch/` directory (`websearch/main.go`). It exposes a `/search` endpoint that accepts a `q` query parameter, fetches and parses result pages concurrently using [`goquery`](https://github.com/PuerkitoBio/goquery), and returns structured JSON results that include the URL, title, snippet, and per-URL elapsed timing. This module is the foundation for the compiled-language fast-search track planned in v0.5.
 
 ---
 

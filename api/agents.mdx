@@ -1,14 +1,14 @@
 ---
-title: "Agent Configuration API Endpoints"
+title: "Agent and LLM Model Configuration REST API Endpoints"
 sidebarTitle: "Agents API"
-description: "GET /get_config and POST /agents_selection — read and update the active LLM provider, model name, and agent list at runtime without restarting Spy Search."
+description: "Configure the active agent list, LLM provider, and model at runtime using GET /get_config and POST /agents_selection — no server restart required."
 ---
 
 Spy Search reads its active agent list, LLM provider, and model name from a `config.json` file at startup. The two endpoints below let you inspect and modify that configuration at runtime — no server restart required. Changes written via `POST /agents_selection` are immediately visible to subsequent API calls.
 
 ---
 
-## GET /get_config
+## GET /get\_config
 
 Returns the current agent configuration as stored in `config.json`. Use this endpoint to confirm which agents are active and which LLM provider and model Spy Search is currently using before making searches or generating reports.
 
@@ -49,11 +49,11 @@ curl http://localhost:8000/get_config
 
 ---
 
-## POST /agents_selection
+## POST /agents\_selection
 
 Updates the active agent list, LLM provider, and model name. The new values are written to `config.json` immediately and will be used by all subsequent requests to search, streaming, and report endpoints.
 
-**Request format:** `application/json`  
+**Request format:** `application/json`
 **Response format:** `application/json`
 
 ### Request Body

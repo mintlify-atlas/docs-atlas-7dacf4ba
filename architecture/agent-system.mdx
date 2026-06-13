@@ -66,7 +66,7 @@ Every agent instance carries a `name` (used as the router key) and a `descriptio
     ]
     ```
 
-    The tasks are loaded into an internal `deque`. On each subsequent call the Planner pops the next task and routes to the corresponding agent. When the queue is empty it emits `{"agent": "TERMINATE"}`.
+    The tasks are loaded into an internal `deque`. On each subsequent call the Planner pops the next task and routes to the corresponding agent. When the queue is empty it emits `{"agent": "TERMINATE", "task": "TERMINATE", "data": [...]}`.
   </Card>
 
   <Card title="Quick_searcher" icon="bolt">
@@ -104,10 +104,10 @@ Every agent instance carries a `name` (used as the router key) and a `descriptio
 
     Turns accumulated search data into a polished report. Its workflow:
 
-    1. **`data_handler(data)`** — assigns each data item a random short ID and extracts `brief_summary` fields into a compact reference list.
+    1. **`data_handler(data)`** — assigns each data item a random short ID and extracts `summary` fields into a compact reference list.
     2. **`_planner(query, db)`** — asks the LLM to outline report sections, each referencing the IDs of relevant sources.
     3. **`_task_handler(tasks)`** — iterates over sections, fetches the full source records for each, and calls `report_task()` to write that section with a focused LLM prompt.
-    4. Concatenates all sections and returns `{"agent": "TERMINATE", "data": <final_report>}`.
+    4. Concatenates all sections and returns `{"agent": "TERMINATE", "data": <final_report>, "task": ""}`.
   </Card>
 </CardGroup>
 
@@ -140,13 +140,13 @@ The loop in `Server.start()`:
 async def start(self, query: str):
     self.next_router = self.routers[self.initial_router]
     while True:
-        query = await self.next_router.recv_response(query, self.data)
-        if self.check_response(query):   # agent == "TERMINATE"
-            return query
-        self.next_router, query, self.data = self.query_handler(query)
+        response = await self.next_router.recv_response(query, self.data)
+        if self.check_response(response):   # response["agent"] == "TERMINATE"
+            return response
+        self.next_router, query, self.data = self.query_handler(response)
 ```
 
-`query_handler` extracts the next router name from `query["agent"]`, the new task from `query["task"]`, and the updated data list from `query["data"]`.
+`query_handler` extracts the next router from `response["agent"]`, the new task string from `response["task"]`, and the updated data list from `response["data"]`. The task string — not the full response dict — becomes the `query` passed to the next agent's `run()`.
 
 ---
 
@@ -171,7 +171,24 @@ Factory.get_agent(name: str, model: Model) -> Agent
 Factory.get_model(provider: str, model: str) -> Model
 ```
 
-`get_agent` maps names (`"planner"`, `"reporter"`, `"searcher"`, `"local-retrieval"`) to their concrete classes. `get_model` maps provider strings (`"deepseek"`, `"google"` / `"gemini"`, `"ollama"`, `"xAI"` / `"gork"`, `"openai"` / `"gpt"`) to the corresponding `Model` subclass.
+`get_agent` maps names to their concrete classes:
+
+| Name | Class |
+|---|---|
+| `"planner"` | `Planner` |
+| `"reporter"` | `Reporter` |
+| `"searcher"` | `Quick_searcher` |
+| `"local-retrieval"` | `RAG_agent` |
+
+`get_model` maps provider strings to the corresponding `Model` subclass:
+
+| Provider string(s) | Class |
+|---|---|
+| `"deepseek"` | `Deepseek` |
+| `"google"` or `"gemini"` | `Gemini` |
+| `"ollama"` | `Ollama` |
+| `"xAI"` or `"gork"` | `Gork` |
+| `"openai"` or `"gpt"` | `OpenAI` |
 
 ---
 
@@ -180,15 +197,19 @@ Factory.get_model(provider: str, model: str) -> Model
 The helper function `generate_report()` in `src/generate_report.py` shows the canonical pattern for assembling a pipeline:
 
 ```python
-from src.agent import Planner, Reporter, Quick_searcher
+from src.generate_report import generate_report
 from src.factory.factory import Factory
+from src.agent import Planner
 
 model = Factory.get_model("google", "gemini-2.0-flash")
 
 planner = Planner(model)
-agents = [Reporter(model), Quick_searcher(model)]
+agents = [
+    Factory.get_agent("reporter", Factory.get_model("google", "gemini-2.0-flash")),
+    Factory.get_agent("searcher", Factory.get_model("google", "gemini-2.0-flash")),
+]
 
 report = await generate_report(query, planner, agents)
 ```
 
-Internally `generate_report` creates one `Router` per agent, registers them all on a shared `Server`, points the Server at the Planner as the initial router, and calls `server.start(query)`. The function returns the `"data"` field of the final `TERMINATE` response — the finished report string.
+Internally `generate_report` creates one `Router` per agent (including the planner), registers them all on a shared `Server`, points the Server at the Planner as the initial router, and calls `server.start(query)`. The function returns the `"data"` field of the final `TERMINATE` response — the finished report string.

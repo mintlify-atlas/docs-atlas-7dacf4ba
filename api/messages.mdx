@@ -1,14 +1,14 @@
 ---
-title: "Conversation History API Endpoints"
+title: "Conversation History Management REST API Endpoints"
 sidebarTitle: "Messages API"
-description: "REST endpoints for managing saved conversation history in Spy Search: list titles, load, append, and delete conversations."
+description: "Manage saved conversation history in Spy Search: list all titles, load full conversations, append new messages, and delete sessions by title."
 ---
 
 Spy Search persists conversation history as named sessions. Each conversation is identified by a unique title string. The endpoints below allow you to list all saved titles, load a full conversation, add new messages to an existing one, and delete conversations you no longer need.
 
 ---
 
-## GET /get_titles
+## GET /get\_titles
 
 Returns a list of all saved conversation titles. Use this to discover which conversations are stored before loading or deleting one.
 
@@ -40,11 +40,11 @@ curl http://localhost:8000/get_titles
 
 ---
 
-## POST /load_message
+## POST /load\_message
 
 Loads the full conversation associated with a given title, including all stored messages.
 
-**Request format:** `application/json`  
+**Request format:** `application/json`
 **Response format:** `application/json`
 
 ### Request Body
@@ -58,7 +58,7 @@ Loads the full conversation associated with a given title, including all stored 
 
 ### Response
 
-Returns the stored conversation content object. The exact shape is determined by how the conversation was originally saved via `append_message`, but will include all message history.
+Returns the stored conversation content object. The exact shape is determined by how the conversation was originally saved via `POST /append_message`, but will include all message history.
 
 ### Example
 
@@ -82,11 +82,11 @@ curl -X POST http://localhost:8000/load_message \
 
 ---
 
-## POST /append_message
+## POST /append\_message
 
 Appends a single message to an existing saved conversation. If the conversation title does not yet exist, a new one is created.
 
-**Request format:** `application/json`  
+**Request format:** `application/json`
 **Response format:** `application/json`
 
 ### Request Body
@@ -158,11 +158,11 @@ curl -X POST http://localhost:8000/append_message \
 
 ---
 
-## POST /delete_message
+## POST /delete\_message
 
 Deletes a saved conversation by its title. If no conversation with the given title exists, a `404` error is returned.
 
-**Request format:** `application/json`  
+**Request format:** `application/json`
 **Response format:** `application/json`
 
 ### Request Body

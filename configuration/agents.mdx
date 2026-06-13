@@ -1,7 +1,7 @@
 ---
 title: "Spy Search Agent Configuration"
 sidebarTitle: "Agents"
-description: "Choose and configure the AI agents that power Spy Search: Planner, Searcher, Reporter, and Local Retrieval. Each agent handles a specific role in the search pipeline."
+description: "Choose and configure the AI agents that power Spy Search: Searcher, Reporter, and Local Retrieval. Each agent handles a specific role in the search pipeline."
 ---
 
 Spy Search is built around a multi-agent pipeline. The **`agents`** array in
@@ -58,13 +58,13 @@ internally and coordinates the rest.
   </Card>
 
   <Card title="Executor" icon="terminal">
-    **Agent ID:** `executor`
+    **Agent ID:** *(not yet assigned)*
 
     **Class:** `Executor` *(planned)*
 
     A future agent designed to run tool calls and take programmatic actions on
     behalf of the user. The UI already exposes the checkbox for this agent, but
-    it is disabled pending implementation.
+    it is disabled and not implemented in `factory.py`.
 
     **Status:** 🚧 Disabled
   </Card>
@@ -183,7 +183,7 @@ through the `AgentConfig` panel. It:
 
 - Fetches the current config on load via `GET /get_config`
 - Renders checkboxes for each agent (`searcher`, `local-retrieval`, `reporter`; disabled agents are shown greyed-out)
-- Provides a provider dropdown (`openai`, `grok`, `deepseek`, `ollama`) and a free-text model name input
+- Provides a provider dropdown and a free-text model name input
 - Exposes a **Manage Database/Folders** button for selecting the RAG source directory
 - Saves the new config via `onAgentConfigSave`, which calls `POST /agents_selection`
 
@@ -192,3 +192,10 @@ through the `AgentConfig` panel. It:
   Save action re-adds it automatically before submitting. This mirrors the
   backend behaviour where `reporter` is the required output agent.
 </Note>
+
+<Warning>
+  The provider value in `config.json` must match one of the strings recognised
+  by `Factory.get_model()`: `openai`, `gpt`, `deepseek`, `google`, `gemini`,
+  `ollama`, `xAI`, or `gork`. Using any other string will cause the factory to
+  return `None` and the pipeline will fail to start.
+</Warning>

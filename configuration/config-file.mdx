@@ -187,17 +187,27 @@ def read_config() -> Dict[str, Any]:
             "provider": "openai",
             "model": "deepseek-r1:1.5b"
         }
-    ...
+    try:
+        with open(config_file, "r") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, FileNotFoundError):
+        return {
+            "agents": [],
+            "provider": "ollama",
+            "model": "deepseek-r1:1.5b"
+        }
 
 def write_config(config: Dict[str, Any]) -> None:
     with open("./config.json", "w") as f:
         json.dump(config, f, indent=4)
 ```
 
-**Default fallback** — if `config.json` is absent or contains invalid JSON, the
-application falls back to `provider: "ollama"`, `model: "deepseek-r1:1.5b"`, and
-an empty `agents` list. The API remains operational but no agents will be active
-until you create a valid `config.json`.
+**Default fallback** — `read_config()` has two fallback paths:
+
+- **File missing**: returns `provider: "openai"`, `model: "deepseek-r1:1.5b"`, empty `agents`.
+- **File present but invalid JSON**: returns `provider: "ollama"`, `model: "deepseek-r1:1.5b"`, empty `agents`.
+
+In both cases no agents will be active until you create a valid `config.json`.
 
 The frontend Settings page reads the live config via `GET /get_config` and writes
 updates via the `/agents_selection` endpoint, so the file stays in sync with the

@@ -1,5 +1,5 @@
 ---
-title: "Deploy Spy Search with Docker Compose"
+title: "Docker Setup: Deploy Spy Search with Docker Compose"
 sidebarTitle: "Docker Setup"
 description: "Run the full Spy Search stack — FastAPI backend on port 8000 and React frontend on port 8080 — with a single Docker Compose command."
 ---
@@ -125,7 +125,7 @@ Docker Compose is the **recommended way to deploy Spy Search** for most users. I
     docker-compose up -d --build
     ```
 
-    Check that both services are healthy:
+    Check that the container is running:
 
     ```bash
     docker-compose ps
@@ -133,7 +133,7 @@ Docker Compose is the **recommended way to deploy Spy Search** for most users. I
   </Step>
 
   <Step title="Access the application">
-    Once the stack is up, both services are immediately available:
+    Once the stack is up, both ports are immediately available:
 
     | Service | URL |
     |---|---|
@@ -167,20 +167,14 @@ Docker Compose is the **recommended way to deploy Spy Search** for most users. I
 
 ## Stopping the Stack
 
-To stop all running services:
+To stop the running container:
 
 ```bash
 docker-compose down
 ```
 
-To stop and also remove the named volumes (clears the ChromaDB vector store):
-
-```bash
-docker-compose down -v
-```
-
 <Warning>
-  Running `docker-compose down -v` will permanently delete all locally indexed search data stored in the ChromaDB volume. Only use this flag if you want a completely clean slate.
+  Running `docker-compose down` removes the container and its internal filesystem, including any ChromaDB search data stored at `./local_files/test` inside the container. To persist indexed data across restarts, add a named volume for `./local_files` in your `docker-compose.yml` before running for the first time.
 </Warning>
 
 ## Next Steps

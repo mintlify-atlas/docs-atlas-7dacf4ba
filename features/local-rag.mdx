@@ -10,7 +10,7 @@ The Local RAG feature lets you search your own documents alongside live web cont
 
 1. **Document conversion** — Every file in your configured directory is converted to Markdown using [MarkItDown](https://github.com/microsoft/markitdown). MarkItDown handles PDF, Word, Excel, PowerPoint, plain text, and Markdown natively, preserving structure and formatting as plain text.
 
-2. **Chunking** — The Markdown text is split into segments of **1500 characters** each. Each chunk is stored as a separate document in ChromaDB alongside metadata that records the source file path and chunk index.
+2. **Chunking** — The Markdown text is indexed using a 1500-character boundary. The `_file_handler` method iterates over every character and stores a snapshot of the accumulated text into ChromaDB at every 1500th character position. Each stored document includes metadata recording the source file path.
 
 3. **Embedding and indexing** — ChromaDB uses an [Ollama](https://ollama.com) embedding function (`nomic-embed-text:latest` by default, served at `http://localhost:11434`) to convert each chunk into a vector and persist it under `./local_db`.
 
@@ -96,7 +96,7 @@ Any file format that MarkItDown cannot parse will be skipped silently.
 | Embedding model | `nomic-embed-text:latest` |
 | Embedding server | `http://localhost:11434` (Ollama) |
 | Collection name | `local_search` |
-| Chunk size | 1500 characters |
+| Chunk boundary | Every 1500 characters |
 | Results returned per query | 2 chunks |
 
 The `VectorSearch` class wraps ChromaDB's `PersistentClient` with `allow_reset=True`, so the full database can be wiped and rebuilt in a single `client.reset()` call.

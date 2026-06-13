@@ -1,7 +1,7 @@
 ---
 title: "Spy Search Architecture: How the System Works"
 sidebarTitle: "Overview"
-description: "Spy Search is a FastAPI backend with a React frontend. Requests flow through a multi-agent pipeline: Router/Server orchestrates Planner, Searcher, and Reporter agents."
+description: "Spy Search is a FastAPI backend with a React frontend. Requests flow through a multi-agent pipeline: Planner, Searcher, and Reporter agents in sequence."
 ---
 
 Spy Search is built on a two-tier architecture: a **React frontend** that provides the user interface, and a **FastAPI backend** that houses the entire agentic search pipeline. When a query arrives at the backend, it moves through a chain of coordinated agents — Planner, Searcher, and Reporter — each fulfilling a discrete role before the final synthesized report is returned to the client.
@@ -60,15 +60,15 @@ The web retrieval layer offers two modes:
 
 ## Request Flow
 
-1. **User sends a query** to a FastAPI endpoint (e.g., `/agents/search` or a streaming endpoint).
-2. **`Factory` instantiates** the configured `Model` and the required `Agent` objects (`Planner`, one or more searchers, `Reporter`).
-3. **`generate_report()`** wires each agent into a `Router`, registers all Routers with a `Server`, and calls `server.start()`.
+1. **User sends a query** to a FastAPI endpoint (e.g., `/report/{query}` or a streaming endpoint).
+2. **`Factory.get_model()`** instantiates the configured `Model`; **`Factory.get_agent()`** constructs the required `Agent` objects (`Planner`, one or more searchers, `Reporter`).
+3. **`generate_report(query, planner, agents)`** wires each agent into a `Router`, registers all Routers with a `Server`, and calls `server.start(query)`.
 4. **`Planner` receives the query**, calls the LLM with a planning prompt that lists available agents and their descriptions, and returns an ordered task queue.
-5. **`Server` dispatches each task** by following the `"agent"` field in every response — routing to `Quick_searcher`, `Search_agent`, or `RAG_agent` as instructed.
-6. **Each agent executes its workflow** (DuckDuckGo search, Playwright crawl, or ChromaDB retrieval) and returns its collected data back toward the `Planner` router.
+5. **`Server` dispatches each task** by following the `"agent"` field in every response — routing to `quick-searcher`, `searcher`, or `local-retrieval` as instructed.
+6. **Each agent executes its workflow** (DuckDuckGo search, Playwright crawl, or ChromaDB retrieval) and returns `{"agent": "planner", "task": "", "data": [...]}` so the Server routes back to the Planner.
 7. **`Planner` pops the next task** from its queue; once the queue is empty it routes to `Reporter`.
-8. **`Reporter` synthesizes** a section-by-section report using targeted LLM calls, concatenates the sections, and returns `{"agent": "TERMINATE", "data": <report>}`.
-9. **`Server` detects `TERMINATE`** and returns the final report string to the calling API handler, which forwards it to the client.
+8. **`Reporter` synthesizes** a section-by-section report using targeted LLM calls, concatenates the sections, and returns `{"agent": "TERMINATE", "data": <report>, "task": ""}`.
+9. **`Server` detects `TERMINATE`** and returns the final response dict to `generate_report()`, which extracts the `"data"` field (the finished report string) and returns it to the calling API handler.
 
 ---
 

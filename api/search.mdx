@@ -1,14 +1,18 @@
 ---
-title: "Search and Report API Endpoints"
+title: "Search, Streaming, Reports, and News REST API Endpoints"
 sidebarTitle: "Search & Reports"
-description: "REST endpoints for web search, streaming completions, academic search, report generation, and news retrieval in Spy Search."
+description: "Streaming completions, quick search, multi-agent report generation, and news retrieval in Spy Search — HTTP methods, parameters, and response shapes."
 ---
 
-## POST /stream_completion/\{query\}
+Spy Search exposes five endpoints for querying the web, streaming LLM completions, generating structured reports, and fetching today's news. All search and completion endpoints accept `multipart/form-data` requests; the news endpoint is a simple `GET` with a path parameter.
+
+---
+
+## POST /stream\_completion/\{query\}
 
 Streams a chat completion response back to the client as chunked plain text. If the `query` string contains the prefix `search:`, Spy Search automatically performs a DuckDuckGo web search first and injects the results into the LLM prompt before streaming the answer.
 
-**Request format:** `multipart/form-data`  
+**Request format:** `multipart/form-data`
 **Response format:** `text/plain` (streaming)
 
 ### Path Parameters
@@ -31,7 +35,7 @@ Streams a chat completion response back to the client as chunked plain text. If 
   ```
 </ParamField>
 
-<ParamField body="files" type="file" >
+<ParamField body="files" type="file">
   One or more file attachments (optional). Accepted as a multipart file upload.
 </ParamField>
 
@@ -54,17 +58,17 @@ The transformer architecture was introduced in the 2017 paper
 
 ```bash
 curl -X POST "http://localhost:8000/stream_completion/search:%20latest%20AI%20news" \
-  --form 'messages=[{"role":"user","content":"Summarise the latest AI news"}]' \
+  -F 'messages=[{"role":"user","content":"Summarise the latest AI news"}]' \
   --no-buffer
 ```
 
 ---
 
-## POST /stream_completion_academic/\{query\}
+## POST /stream\_completion\_academic/\{query\}
 
 Streams a chat completion that is automatically grounded in arXiv research papers. The endpoint prepends `site:arxiv.org` to the query before performing the DuckDuckGo search, so results are filtered to academic preprints and published papers indexed on arXiv.
 
-**Request format:** `multipart/form-data`  
+**Request format:** `multipart/form-data`
 **Response format:** `text/plain` (streaming)
 
 ### Path Parameters
@@ -102,7 +106,7 @@ Returns a `text/plain` streaming response grounded in arXiv search results.
 
 ```bash
 curl -X POST "http://localhost:8000/stream_completion_academic/diffusion%20models%20image%20generation" \
-  --form 'messages=[{"role":"user","content":"Summarise recent arXiv papers on diffusion models"}]' \
+  -F 'messages=[{"role":"user","content":"Summarise recent arXiv papers on diffusion models"}]' \
   --no-buffer
 ```
 
@@ -112,7 +116,7 @@ curl -X POST "http://localhost:8000/stream_completion_academic/diffusion%20model
 
 Non-streaming search and LLM completion. Performs a DuckDuckGo search, builds a prompt from the results, calls the configured LLM, and returns the full response as a JSON object. Use this endpoint when you need the complete answer at once rather than a stream.
 
-**Request format:** `multipart/form-data`  
+**Request format:** `multipart/form-data`
 **Response format:** `application/json`
 
 ### Path Parameters
@@ -159,7 +163,7 @@ Non-streaming search and LLM completion. Performs a DuckDuckGo search, builds a 
 
 ```bash
 curl -X POST "http://localhost:8000/quick/Nobel%20Prize%20Physics%202024" \
-  --form 'messages=[{"role":"user","content":"Who won the 2024 Nobel Prize in Physics?"}]'
+  -F 'messages=[{"role":"user","content":"Who won the 2024 Nobel Prize in Physics?"}]'
 ```
 
 **Example response:**
@@ -178,9 +182,9 @@ curl -X POST "http://localhost:8000/quick/Nobel%20Prize%20Physics%202024" \
 
 ## POST /report/\{query\}
 
-Triggers a full multi-agent report generation pipeline. The request passes through a **Planner → Searcher → Reporter** agent chain: the Planner decomposes the query into sub-tasks, the Searcher gathers evidence from the web, and the Reporter synthesises a structured ~2 000-word report. This endpoint is significantly slower than `/quick` but produces a much more comprehensive result.
+Triggers a full multi-agent report generation pipeline. The request passes through a **Planner → Searcher → Reporter** agent chain: the Planner decomposes the query into sub-tasks, the Searcher gathers evidence from the web, and the Reporter synthesises a structured report. This endpoint is significantly slower than `/quick` but produces a much more comprehensive result.
 
-**Request format:** `multipart/form-data`  
+**Request format:** `multipart/form-data`
 **Response format:** `application/json`
 
 <Note>
@@ -229,7 +233,7 @@ Triggers a full multi-agent report generation pipeline. The request passes throu
 
 ```bash
 curl -X POST "http://localhost:8000/report/renewable%20energy%20trends%202024" \
-  --form 'messages=[{"role":"user","content":"Write a comprehensive report on renewable energy trends in 2024"}]'
+  -F 'messages=[{"role":"user","content":"Write a comprehensive report on renewable energy trends in 2024"}]'
 ```
 
 **Example response:**
@@ -258,26 +262,15 @@ Returns today's top news headlines for a given category, fetched via DuckDuckGo 
 ### Path Parameters
 
 <ParamField path="category" type="string" required>
-  The news category to retrieve. Supported values:
-
-  | Value | Description |
-  |-------|-------------|
-  | `technology` | Tech industry and product news |
-  | `finance` | Markets, economy, and business |
-  | `entertainment` | Film, music, and culture |
-  | `sports` | Sports scores and stories |
-  | `world` | International news |
-  | `health` | Health, medicine, and science |
+  The news category to retrieve. Examples: `technology`, `finance`,
+  `entertainment`, `sports`, `world`, `health`.
 </ParamField>
 
 ### Response
 
 <ResponseField name="news" type="array">
-  An array of news article objects. Each article contains:
-
-  - `title` (string) — the article headline
-  - `snippet` (string) — a short excerpt or description
-  - `link` (string) — the URL to the full article
+  An array of news article objects returned by DuckDuckGo News for the given
+  category. The exact fields of each item depend on the DuckDuckGo response.
 </ResponseField>
 
 ### Example

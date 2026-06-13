@@ -16,13 +16,13 @@ Quick Search is the default mode for fast, conversational queries. It retrieves 
 
 ### Triggering search in the streaming endpoint
 
-The streaming endpoint supports both plain chat completions and search-augmented completions. To activate DuckDuckGo search, prefix your query with `search:`:
+The streaming endpoint supports both plain chat completions and search-augmented completions. To activate DuckDuckGo search, prefix your query with `search:`:\
 
 ```
 search: what is the Rust programming language
 ```
 
-When the backend detects the `search:` prefix, it runs the search pipeline in parallel with model loading using `asyncio.gather`, then builds a prompt from the retrieved content before streaming the response. Without the prefix, the query is sent directly to the LLM without any web lookup.
+When the backend detects the `search:` prefix (via `"search:" in query`), it runs the search pipeline in parallel with model loading using `asyncio.gather`, then builds a prompt from the retrieved content before streaming the response. Without the prefix, the query is sent directly to the LLM without any web lookup.
 
 <Note>
 The `search:` prefix is the only switch that controls whether DuckDuckGo search runs inside `/stream_completion/{query}`. The `/quick/{query}` endpoint always performs a search regardless of prefix.
@@ -101,14 +101,16 @@ Academic Search is a specialised variant of Quick Search that automatically scop
 
 The response is a `text/plain` chunked stream, identical in format to the standard streaming endpoint.
 
+<Note>
+Unlike `/stream_completion/{query}`, the academic endpoint always performs a DuckDuckGo search — no `search:` prefix is required or checked. The endpoint unconditionally prepends `site:arxiv.org` to whatever query you supply and runs the search pipeline.
+</Note>
+
 ### Example
 
 ```bash
 curl -X POST "http://localhost:8000/stream_completion_academic/transformer+attention+mechanisms" \
   -F 'messages=[{"role":"user","content":"transformer attention mechanisms"}]'
 ```
-
-The frontend's **Academic Research** page always prepends `search:` automatically before sending queries to this endpoint, so you do not need to add the prefix yourself when using the UI.
 
 ### Suggested categories (frontend shortcuts)
 

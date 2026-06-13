@@ -1,14 +1,14 @@
 ---
-title: "File and Folder Management API Endpoints"
+title: "Spy Search File and Folder Management REST API Endpoints"
 sidebarTitle: "Files API"
-description: "REST endpoints to manage RAG document folders: list, create, select, upload, delete, and download files for local vector search in Spy Search."
+description: "List, create, select, upload, delete, and download RAG document files and folders through the Spy Search file management REST endpoints."
 ---
 
 Spy Search supports a local Retrieval-Augmented Generation (RAG) workflow. Documents are stored in named folders on the server, and the active folder is used to augment search and chat responses with content from your own files. The endpoints below cover the full lifecycle of RAG folder and file management.
 
 ---
 
-## GET /folder_list
+## GET /folder\_list
 
 Returns all RAG folders and their contents.
 
@@ -17,7 +17,7 @@ Returns all RAG folders and their contents.
 ### Response
 
 <ResponseField name="files" type="array">
-  An array of folder objects. Each folder object contains:
+  An array of `FolderContent` objects. Each object contains:
 
   - `foldername` (string) — the name of the folder
   - `contents` (string[]) — list of filenames within the folder
@@ -48,11 +48,11 @@ curl http://localhost:8000/folder_list
 
 ---
 
-## POST /create_folder
+## POST /create\_folder
 
 Creates a new RAG folder on the server.
 
-**Request format:** `application/json`  
+**Request format:** `application/json`
 **Response format:** `application/json`
 
 ### Request Body
@@ -88,7 +88,7 @@ curl -X POST http://localhost:8000/create_folder \
 
 ---
 
-## GET /select_folder
+## GET /select\_folder
 
 Sets the active RAG folder. After calling this endpoint, subsequent search and chat requests will use documents from the selected folder for retrieval-augmented context.
 
@@ -128,11 +128,11 @@ curl 'http://localhost:8000/select_folder?folder_name=research_papers'
 
 ---
 
-## POST /upload_file
+## POST /upload\_file
 
 Uploads a file into an existing RAG folder. The file is stored on the server and becomes available for vector indexing and retrieval.
 
-**Request format:** `multipart/form-data`  
+**Request format:** `multipart/form-data`
 **Response format:** `application/json`
 
 ### Form Parameters
@@ -191,13 +191,13 @@ curl -X POST http://localhost:8000/upload_file \
 
 ---
 
-## POST /delete_file
+## POST /delete\_file
 
-Deletes a file from the RAG directory.
+Deletes a file from the RAG directory. The file path is passed as a **query parameter**.
 
 **Response format:** `application/json`
 
-### Parameters
+### Query Parameters
 
 <ParamField query="filepath" type="string" required>
   The path to the file to delete, relative to the RAG root directory.
@@ -242,9 +242,9 @@ curl -X POST \
 
 ---
 
-## GET /download_file/\{filepath\}
+## GET /download\_file/\{filepath:path\}
 
-Downloads a file from the RAG directory as a binary stream. The path accepts forward-slash-separated segments so nested folder structures are supported.
+Downloads a file from the RAG directory as a binary stream. The `:path` converter in the route pattern preserves forward slashes, so nested folder paths can be passed directly without URL-encoding the slashes.
 
 **Response format:** `application/octet-stream`
 
@@ -252,17 +252,14 @@ Downloads a file from the RAG directory as a binary stream. The path accepts for
 
 <ParamField path="filepath" type="string" required>
   The relative path to the file within the RAG directory, including the folder
-  name and filename.
+  name and filename. Forward slashes are preserved by the `:path` converter.
 
   Example: `research_papers/transformer_survey.pdf`
-
-  The `:path` converter is used internally, so slashes are preserved — you do
-  not need to URL-encode them.
 </ParamField>
 
 ### Response
 
-Returns the raw binary content of the file with `Content-Disposition: attachment` set to the filename. An HTTP `404` is returned if the file does not exist.
+Returns the raw binary content of the file as an attachment with `Content-Disposition: attachment` set to the filename. An HTTP `404` is returned if the file does not exist.
 
 ### Example
 

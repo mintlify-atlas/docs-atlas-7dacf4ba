@@ -1,7 +1,7 @@
 ---
-title: "Spy Search REST API Reference"
+title: "Spy Search REST API Overview and Pydantic Schema Reference"
 sidebarTitle: "Overview"
-description: "The Spy Search REST API runs on port 8000. All endpoints accept JSON or multipart form data and return JSON. No authentication is required by default."
+description: "Spy Search REST API overview: base URL, content types, authentication, full endpoint index, and Pydantic schema definitions used across all routes."
 ---
 
 The Spy Search API is a FastAPI application served on `http://localhost:8000` by default. It exposes endpoints for streaming LLM completions, web and academic search, multi-agent report generation, news retrieval, agent configuration, RAG file management, and conversation history.
@@ -42,7 +42,7 @@ No authentication is required in the default configuration. Spy Search is design
 | `GET` | `/select_folder` | Set active RAG folder |
 | `POST` | `/upload_file` | Upload file to RAG folder |
 | `POST` | `/delete_file` | Delete file from RAG |
-| `GET` | `/download_file/{filepath}` | Download file |
+| `GET` | `/download_file/{filepath:path}` | Download file (`:path` preserves slashes) |
 | `GET` | `/get_titles` | List saved conversation titles |
 | `POST` | `/load_message` | Load conversation by title |
 | `POST` | `/delete_message` | Delete conversation |
@@ -132,6 +132,38 @@ Specifies the path for a new RAG folder.
 | Field | Type | Description |
 |-------|------|-------------|
 | `filepath` | `string` | The folder name/path to create within the RAG directory |
+
+### `FolderContent`
+
+Represents a single folder and its file listing, used inside `FolderListResponse`.
+
+```json
+{
+  "foldername": "research_papers",
+  "contents": ["transformer_survey.pdf", "llm_scaling.pdf"]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `foldername` | `string` | The name of the folder |
+| `contents` | `string[]` | List of filenames within the folder |
+
+### `FolderListResponse`
+
+Returned by `GET /folder_list`.
+
+```json
+{
+  "files": [
+    { "foldername": "research_papers", "contents": ["transformer_survey.pdf"] }
+  ]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `files` | `FolderContent[]` | Array of folder objects, each with a name and file list |
 
 ## Interactive Documentation
 
