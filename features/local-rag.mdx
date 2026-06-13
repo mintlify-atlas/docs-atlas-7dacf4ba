@@ -1,0 +1,118 @@
+---
+title: "Local Document Search with RAG and ChromaDB"
+sidebarTitle: "Local RAG"
+description: "Spy Search can index and query your own documents using ChromaDB vector search and MarkItDown. Upload PDFs, Word docs, and text files to search them with your LLM."
+---
+
+The Local RAG feature lets you search your own documents alongside live web content. Instead of (or in addition to) querying the internet, Spy Search converts your files to Markdown, indexes them in a local ChromaDB vector store, retrieves the most relevant passages at query time, and passes them to the LLM as context.
+
+## How It Works
+
+1. **Document conversion** — Every file in your configured directory is converted to Markdown using [MarkItDown](https://github.com/microsoft/markitdown). MarkItDown handles PDF, Word, Excel, PowerPoint, plain text, and Markdown natively, preserving structure and formatting as plain text.
+
+2. **Chunking** — The Markdown text is split into segments of **1500 characters** each. Each chunk is stored as a separate document in ChromaDB alongside metadata that records the source file path and chunk index.
+
+3. **Embedding and indexing** — ChromaDB uses an [Ollama](https://ollama.com) embedding function (`nomic-embed-text:latest` by default, served at `http://localhost:11434`) to convert each chunk into a vector and persist it under `./local_db`.
+
+4. **Retrieval at query time** — When the `local-retrieval` agent runs, it calls `db.query(task, 2)` to fetch the top-2 most relevant chunks via vector similarity search.
+
+5. **LLM synthesis** — Each retrieved chunk is passed through a `retrieval_prompt` and sent to the LLM, which generates a structured summary. The summaries are appended to the shared `data` array and forwarded to the next agent in the pipeline (typically the Reporter).
+
+<Note>
+The RAG agent calls `db.reset()` at initialisation on every run. This clears and re-creates the ChromaDB collection, ensuring the index always reflects the current contents of your files directory rather than a stale snapshot.
+</Note>
+
+## Enabling Local RAG
+
+Add `"local-retrieval"` to the `agents` array in your `config.json` and set the `db` field to the directory containing your documents:
+
+```json
+{
+  "provider": "ollama",
+  "model": "llama3.2",
+  "agents": ["local-retrieval", "reporter"],
+  "db": "./local_files/my_docs"
+}
+```
+
+If the `db` key is absent, the agent defaults to `./local_files`.
+
+## Managing Files via the API
+
+Use the following endpoints to manage your document library without touching the filesystem directly.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/folder_list` | List all available folders |
+| `POST` | `/create_folder` | Create a new folder |
+| `GET` | `/select_folder?folder_name=<name>` | Set the active folder for indexing |
+| `POST` | `/upload_file` | Upload a file (multipart form) |
+| `POST` | `/delete_file` | Delete a file by path |
+
+For full request/response schemas, see the [File Management API reference](/api/files).
+
+### Upload a file
+
+```bash
+curl -X POST http://localhost:8000/upload_file \
+  -F 'file=@report.pdf' \
+  -F 'filepath=my_project'
+```
+
+### Create a folder
+
+```bash
+curl -X POST http://localhost:8000/create_folder \
+  -H 'Content-Type: application/json' \
+  -d '{"filepath": "my_project"}'
+```
+
+### Select a folder
+
+```bash
+curl "http://localhost:8000/select_folder?folder_name=my_project"
+```
+
+## Supported File Types
+
+MarkItDown handles any format it can meaningfully convert to Markdown text. Confirmed supported types include:
+
+| File type | Extension(s) |
+|---|---|
+| PDF | `.pdf` |
+| Word document | `.docx`, `.doc` |
+| Excel spreadsheet | `.xlsx`, `.xls` |
+| PowerPoint presentation | `.pptx`, `.ppt` |
+| Plain text | `.txt` |
+| Markdown | `.md`, `.mdx` |
+
+Any file format that MarkItDown cannot parse will be skipped silently.
+
+## ChromaDB Configuration
+
+| Setting | Value |
+|---|---|
+| Database path | `./local_db` |
+| Embedding model | `nomic-embed-text:latest` |
+| Embedding server | `http://localhost:11434` (Ollama) |
+| Collection name | `local_search` |
+| Chunk size | 1500 characters |
+| Results returned per query | 2 chunks |
+
+The `VectorSearch` class wraps ChromaDB's `PersistentClient` with `allow_reset=True`, so the full database can be wiped and rebuilt in a single `client.reset()` call.
+
+## Example: Local RAG + Report Pipeline
+
+```json
+{
+  "agents": ["local-retrieval", "reporter"],
+  "db": "./local_files/research_papers"
+}
+```
+
+```bash
+curl -X POST "http://localhost:8000/report/summarise+Q3+financial+results" \
+  -F 'messages=[{"role":"user","content":"summarise Q3 financial results"}]'
+```
+
+With this configuration, the RAG agent indexes all documents in `./local_files/research_papers`, retrieves the most relevant passages, and the Reporter agent writes a structured report grounded in your own files.

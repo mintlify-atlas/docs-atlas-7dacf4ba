@@ -1,0 +1,204 @@
+---
+title: "Spy Search config.json Reference"
+sidebarTitle: "Config File"
+description: "Complete reference for config.json — the single configuration file that controls Spy Search's LLM provider, model, active agents, database path, and output language."
+---
+
+All runtime behaviour in Spy Search is controlled by a single file: **`config.json`** in the project root. The file is read at startup by `src/api/core/config.py`, and it is also hot-reloaded in Docker — meaning you can update the file and restart the container without rebuilding the image.
+
+<Warning>
+  Never commit `config.json` or your `.env` file to version control. Both files
+  may contain API keys and secrets. Add them to `.gitignore` immediately.
+</Warning>
+
+---
+
+## Field Reference
+
+<ParamField path="provider" type="string" required>
+  The LLM provider to use. Must be one of:
+
+  | Value | Provider |
+  |-------|----------|
+  | `openai` or `gpt` | OpenAI (or any OpenAI-compatible API, e.g. OpenRouter) |
+  | `ollama` | Ollama (local) |
+  | `deepseek` | DeepSeek |
+  | `google` or `gemini` | Google Gemini |
+  | `xAI` or `gork` | xAI / Grok |
+
+  The value is matched inside `Factory.get_model()` in `src/factory/factory.py`.
+</ParamField>
+
+<ParamField path="model" type="string" required>
+  The model identifier string passed directly to the provider's API. The
+  accepted values depend on the provider you have selected.
+
+  Examples: `gpt-4o`, `deepseek-chat`, `gemini-2.0-flash`, `grok-beta`,
+  `qwen3:8b`, `meta-llama/llama-3.3-70b-instruct`
+</ParamField>
+
+<ParamField path="agents" type="string[]" required>
+  Array of agent IDs to activate for each query. The Planner agent is always
+  instantiated internally and does **not** need to be listed here.
+
+  Available values:
+
+  | Value | Description |
+  |-------|-------------|
+  | `reporter` | Synthesizes a long-form report from gathered data |
+  | `searcher` | Performs live web search via DuckDuckGo |
+  | `local-retrieval` | Queries a local ChromaDB vector store for RAG |
+
+  At minimum, include `"reporter"` — the UI will auto-add it if missing.
+</ParamField>
+
+<ParamField path="db" type="string" default="./local_files/test">
+  Path to the local file directory used by the `local-retrieval` agent for
+  ChromaDB-backed RAG. Only required when `local-retrieval` is in `agents`.
+
+  The path is relative to the project root.
+</ParamField>
+
+<ParamField path="base_url" type="string">
+  Override the API base URL. Leave empty (or omit the key) to use each
+  provider's default endpoint.
+
+  Useful for:
+  - **OpenRouter** — `https://openrouter.ai/api/v1`
+  - **Ollama** — `http://localhost:11434` (or `http://host.docker.internal:11434` in Docker)
+  - **Azure OpenAI** — your deployment endpoint
+  - **Custom proxies** — any OpenAI-compatible proxy
+</ParamField>
+
+<ParamField path="language" type="string" default="en">
+  BCP-47 language code that instructs the reporter agent to produce output in
+  the specified language. Examples: `en`, `zh`, `fr`, `de`, `ja`.
+</ParamField>
+
+---
+
+## Example Configurations
+
+<Tabs>
+  <Tab title="OpenAI (direct)">
+    Use OpenAI's API directly with `gpt-4o`:
+
+    ```json config.json
+    {
+        "provider": "openai",
+        "model": "gpt-4o",
+        "agents": ["searcher", "reporter"],
+        "language": "en"
+    }
+    ```
+
+    Set your key in `.env`:
+
+    ```env .env
+    OPENAI_API_KEY=sk-...
+    ```
+  </Tab>
+
+  <Tab title="OpenRouter">
+    Route through [OpenRouter](https://openrouter.ai) to access hundreds of
+    models with a single `openai` provider entry. The `config.example.json`
+    shipped with the repository uses this setup:
+
+    ```json config.json
+    {
+        "provider": "openai",
+        "model": "meta-llama/llama-3.3-70b-instruct",
+        "agents": ["reporter"],
+        "db": "./local_files/test",
+        "base_url": "https://openrouter.ai/api/v1",
+        "language": "en"
+    }
+    ```
+
+    Set your key in `.env`:
+
+    ```env .env
+    OPENAI_API_KEY=sk-or-...
+    ```
+  </Tab>
+
+  <Tab title="Ollama (local)">
+    Run completely offline with a locally pulled model. No API key required.
+
+    ```json config.json
+    {
+        "provider": "ollama",
+        "model": "qwen3:8b",
+        "agents": ["searcher", "reporter"],
+        "language": "en"
+    }
+    ```
+
+    <Note>
+      When running Spy Search inside Docker, replace `localhost` with
+      `host.docker.internal` so the container can reach the host's Ollama
+      daemon:
+
+      ```json
+      {
+          "provider": "ollama",
+          "model": "qwen3:8b",
+          "base_url": "http://host.docker.internal:11434",
+          "agents": ["searcher", "reporter"],
+          "language": "en"
+      }
+      ```
+    </Note>
+  </Tab>
+
+  <Tab title="DeepSeek">
+    Use DeepSeek's hosted API:
+
+    ```json config.json
+    {
+        "provider": "deepseek",
+        "model": "deepseek-chat",
+        "agents": ["searcher", "reporter"],
+        "language": "en"
+    }
+    ```
+
+    Set your key in `.env`:
+
+    ```env .env
+    DEEPSEEK_API=sk-...
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## How the File is Read
+
+`src/api/core/config.py` exposes two helpers used throughout the application:
+
+```python src/api/core/config.py
+def read_config() -> Dict[str, Any]:
+    config_file = "./config.json"
+    if not os.path.exists(config_file):
+        # Safe default when the file is missing
+        return {
+            "agents": [],
+            "provider": "openai",
+            "model": "deepseek-r1:1.5b"
+        }
+    ...
+
+def write_config(config: Dict[str, Any]) -> None:
+    with open("./config.json", "w") as f:
+        json.dump(config, f, indent=4)
+```
+
+**Default fallback** — if `config.json` is absent or contains invalid JSON, the
+application falls back to `provider: "ollama"`, `model: "deepseek-r1:1.5b"`, and
+an empty `agents` list. The API remains operational but no agents will be active
+until you create a valid `config.json`.
+
+The frontend Settings page reads the live config via `GET /get_config` and writes
+updates via the `/agents_selection` endpoint, so the file stays in sync with the
+UI at all times.

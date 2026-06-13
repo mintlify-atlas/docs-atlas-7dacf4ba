@@ -1,0 +1,115 @@
+---
+title: "Contributing to Spy Search"
+sidebarTitle: "Guidelines"
+description: "How to contribute to Spy Search: submitting pull requests, reporting bugs, requesting features, and following the community code of conduct."
+---
+
+Spy Search is an open-source project released under the [MIT License](https://github.com/JasonHonKL/spy-search/blob/main/LICENSE). The project thrives on community involvement, and all kinds of contributions are welcome — from fixing a typo in the docs to shipping a major new feature.
+
+## Ways to Contribute
+
+There are many ways to get involved:
+
+- **Bug reports** — Help identify issues so they can be fixed quickly.
+- **Feature requests** — Share ideas that would make Spy Search more useful.
+- **Pull requests** — Submit code improvements, bug fixes, or new functionality.
+- **Documentation improvements** — Clarify guides, fix inaccuracies, or add missing content.
+
+---
+
+## Submitting a Pull Request
+
+<Steps>
+  <Step title="Fork the repository and create a branch">
+    Fork [spy-search](https://github.com/JasonHonKL/spy-search) on GitHub, then create a new branch off the latest `main` branch for your changes.
+
+    ```bash
+    git checkout -b my-feature-branch main
+    ```
+  </Step>
+  <Step title="Make your changes">
+    Implement your fix or feature. Make sure your commit messages are clear and your PR description explains:
+    - **What** the change does
+    - **Why** it is needed
+    - **How** to test it
+
+    Code must be formatted with [Black](https://black.readthedocs.io/) before submission:
+
+    ```bash
+    black .
+    ```
+  </Step>
+  <Step title="Rebase on the latest main branch">
+    Before opening the PR, ensure your branch is up to date with `main` to minimise merge conflicts:
+
+    ```bash
+    git fetch origin
+    git rebase origin/main
+    ```
+  </Step>
+  <Step title="Submit the PR">
+    Push your branch and open a pull request on GitHub. Maintainers will review your submission, leave feedback, and merge it once it meets project standards. Please be patient — all reviews are done voluntarily.
+  </Step>
+</Steps>
+
+---
+
+## Reporting Bugs
+
+Found something broken? Please open a [GitHub Issue](https://github.com/JasonHonKL/spy-search/issues) using the **Bug Report** template and include the following information:
+
+| Field | Details |
+|---|---|
+| **Title** | A short, descriptive summary of the problem |
+| **Steps to reproduce** | Numbered steps that reliably trigger the bug |
+| **Expected behavior** | What you expected to happen |
+| **Actual behavior** | What actually happened |
+| **Environment** | OS, browser (if applicable), and Spy Search version |
+
+Screenshots or screen recordings are also very helpful where applicable. Maintainers will acknowledge your issue, label it appropriately, and work with you toward a resolution.
+
+---
+
+## Requesting Features
+
+Have an idea for a new capability? Open a [GitHub Issue](https://github.com/JasonHonKL/spy-search/issues) using the **Feature Request** template and describe:
+
+1. **The problem** — What frustration or gap does this address?
+2. **Your proposed solution** — How would you like it to work?
+3. **Alternatives considered** — Any other approaches you thought about?
+
+The more context you provide, the easier it is for maintainers and the community to evaluate and prioritise your request.
+
+---
+
+## Code of Conduct
+
+Spy Search follows the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/version/2/0/code_of_conduct.html). All participants are expected to:
+
+- **Be respectful** — Value differing opinions, viewpoints, and experience levels.
+- **Give constructive feedback** — Critique ideas, not people, and accept feedback graciously.
+- **Show empathy** — Be kind and considerate in all interactions.
+- **Take responsibility** — Own mistakes, apologise where appropriate, and learn from them.
+
+The following behaviours are not tolerated in any community space:
+
+- Harassment, trolling, or personal attacks
+- Sexualised language, imagery, or unwanted advances
+- Publishing others' private information without consent
+- Any conduct that would be considered inappropriate in a professional setting
+
+Violations may result in a warning, temporary ban, or permanent ban depending on severity. Community leaders are responsible for enforcement and will act fairly and transparently.
+
+---
+
+## Community
+
+Join the conversation and get help from the community on Discord:
+
+[**Join the Spy Search Discord →**](https://discord.gg/rrsMgBdJJt)
+
+---
+
+<Note>
+  Spy Search uses **`uv`** for Python dependency management and **Bun** for frontend builds. Make sure both are available in your development environment before working on the respective parts of the codebase. See the [Installation guide](/introduction) for full setup instructions.
+</Note>

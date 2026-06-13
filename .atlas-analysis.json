@@ -1,0 +1,109 @@
+{
+  "projectType": "saas",
+  "projectName": "Spy Search",
+  "projectDescription": "An open-source agentic LLM search engine with a React frontend, FastAPI backend, and support for multiple LLM providers — designed as a self-hosted alternative to Perplexity.",
+  "theme": "luma",
+  "primaryColor": "#6366F1",
+  "lightColor": "#EEF2FF",
+  "darkColor": "#3730A3",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "docker-setup"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/config-file",
+              "configuration/llm-providers",
+              "configuration/agents"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/search-modes",
+              "features/report-generation",
+              "features/local-rag",
+              "features/news-search"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/overview",
+              "architecture/agent-system",
+              "architecture/browser-engine"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "contributing/guidelines",
+              "contributing/roadmap"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/search",
+              "api/agents",
+              "api/files",
+              "api/messages"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-agent agentic search pipeline with Planner, Searcher, and Reporter agents",
+    "Streaming completions via Server-Sent Events for real-time responses",
+    "Support for OpenAI, Anthropic/Claude, DeepSeek, Grok (xAI), Gemini, and Ollama",
+    "Local RAG (Retrieval-Augmented Generation) with ChromaDB vector search",
+    "DuckDuckGo-powered fast web search with sub-1.5s target latency",
+    "Academic search mode via arXiv",
+    "Report generation (long-form, ~2000 words) from live web content",
+    "React + shadcn/ui frontend with conversation history and file upload",
+    "Docker Compose deployment for simple self-hosting",
+    "Configurable via a single config.json file"
+  ],
+  "publicApiSurface": [
+    "POST /stream_completion/{query} — streaming chat completion",
+    "POST /stream_completion_academic/{query} — streaming academic/arXiv search",
+    "POST /quick/{query} — non-streaming quick search response",
+    "POST /report/{query} — full multi-agent report generation",
+    "GET /news/{category} — latest news by category",
+    "GET /get_config — read current agent/model configuration",
+    "POST /agents_selection — update provider, model, and active agents",
+    "GET /folder_list — list local RAG folders",
+    "POST /create_folder — create a new RAG folder",
+    "GET /select_folder — select active RAG folder",
+    "POST /upload_file — upload a file to a RAG folder",
+    "POST /delete_file — delete a file from a RAG folder",
+    "GET /download_file/{filepath} — download a file",
+    "GET /get_titles — list saved conversation titles",
+    "POST /load_message — load a saved conversation",
+    "POST /delete_message — delete a saved conversation",
+    "POST /append_message — append a message to a conversation"
+  ]
+}

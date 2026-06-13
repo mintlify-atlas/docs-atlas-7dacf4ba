@@ -1,0 +1,77 @@
+---
+title: "Spy Search Roadmap: Upcoming Features and Versions"
+sidebarTitle: "Roadmap"
+description: "The official Spy Search feature roadmap. See what shipped in v0.3 and what is planned for v0.4 (MCP, Google API, webhooks) and v0.5 (fast search, audio summary)."
+---
+
+Spy Search follows a versioned roadmap that is developed openly with the community. The current stable release is **v0.3**, shipped on **2025-06-10**. Work is ongoing toward v0.4 and v0.5.
+
+---
+
+## v0.3 — Released (2025-06-10)
+
+All planned features for v0.3 have shipped:
+
+- [x] **User Interface** — React-based frontend for interacting with the search engine
+- [x] **PDF search support** — Query and extract content from PDF documents
+- [x] **REST API** — Programmatic access to Spy Search functionality
+- [x] **Structured logging** — Consistent, machine-readable log output
+- [x] **Local document search (RAG)** — Retrieval-Augmented Generation over your own files
+- [x] **Report generation with PDF export** — Produce long-form, sourced reports (~2,000 words) and export them as PDFs
+- [x] **Docker deployment** — Official `docker-compose` support for easy self-hosting
+
+---
+
+## v0.4 — Planned
+
+<AccordionGroup>
+  <Accordion title="Email, Notion & Obsidian API integrations">
+    Connect Spy Search to your existing productivity tools. Pull content from email, Notion workspaces, and Obsidian vaults as first-class search sources.
+  </Accordion>
+  <Accordion title="MCP (Model Context Protocol) support">
+    Add support for the Model Context Protocol, enabling Spy Search to act as an MCP-compatible tool server that other LLM clients can invoke directly.
+  </Accordion>
+  <Accordion title="Google Search API integration">
+    Replace or supplement the current DuckDuckGo backend with the Google Search API for broader and more reliable web coverage.
+  </Accordion>
+  <Accordion title="Multi-site search">
+    Extend search beyond the current default provider to support querying multiple search engines and custom site targets in a single run.
+  </Accordion>
+  <Accordion title="Webhook support">
+    Trigger searches and receive results via webhooks, enabling event-driven integrations with external systems and automation pipelines.
+  </Accordion>
+  <Accordion title="Markdown HTTP request handling">
+    Support structured Markdown-formatted HTTP requests as an input format, making it easier to script and chain agentic search queries.
+  </Accordion>
+  <Accordion title="Refactoring pass">
+    A dedicated internal refactor to improve code quality, maintainability, and developer experience ahead of the v0.5 performance work.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## v0.5 — Planned
+
+### Fast Search (Compiled Language Module)
+
+The current Python-based search path prioritises flexibility and report quality over raw speed. v0.5 will introduce a high-performance search tier written in a compiled language to dramatically reduce query latency. An experimental Go-based search server already exists in the repository (see [Go web search module](#go-web-search-module) below) and is being used for early performance testing.
+
+### Audio Summary Agent
+
+A new agent that converts search reports into spoken audio summaries, making it possible to consume Spy Search results hands-free.
+
+---
+
+## Go Web Search Module
+
+The repository includes an experimental Go-based HTTP search server in the `websearch/` directory (`websearch/main.go`). It exposes a `/search` endpoint, fetches and parses pages concurrently using [`goquery`](https://github.com/PuerkitoBio/goquery), and returns structured JSON results with per-URL elapsed timing. This module is the foundation for the compiled-language fast-search track planned in v0.5.
+
+---
+
+<Note>
+  The roadmap is community-driven. If a feature matters to you, upvote or comment on the relevant GitHub Issue — or open a new one — to help the maintainers prioritise what ships next.
+</Note>
+
+<Tip>
+  **Watch the repository** on GitHub to get automatically notified when new versions are released: [github.com/JasonHonKL/spy-search](https://github.com/JasonHonKL/spy-search).
+</Tip>

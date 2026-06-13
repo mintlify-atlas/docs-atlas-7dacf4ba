@@ -1,0 +1,306 @@
+---
+title: "Search and Report API Endpoints"
+sidebarTitle: "Search & Reports"
+description: "REST endpoints for web search, streaming completions, academic search, report generation, and news retrieval in Spy Search."
+---
+
+## POST /stream_completion/\{query\}
+
+Streams a chat completion response back to the client as chunked plain text. If the `query` string contains the prefix `search:`, Spy Search automatically performs a DuckDuckGo web search first and injects the results into the LLM prompt before streaming the answer.
+
+**Request format:** `multipart/form-data`  
+**Response format:** `text/plain` (streaming)
+
+### Path Parameters
+
+<ParamField path="query" type="string" required>
+  The search or chat query. Prefix with `search:` to trigger a DuckDuckGo web
+  search before generating the completion.
+
+  Examples: `"What is quantum computing?"` or `"search: latest AI news"`
+</ParamField>
+
+### Form Parameters
+
+<ParamField body="messages" type="string" required>
+  A JSON-serialised array of `Message` objects representing the conversation
+  history. The final element is treated as the current user turn.
+
+  ```json
+  [{"role": "user", "content": "Explain transformers in ML"}]
+  ```
+</ParamField>
+
+<ParamField body="files" type="file" >
+  One or more file attachments (optional). Accepted as a multipart file upload.
+</ParamField>
+
+<ParamField body="api" type="string">
+  Optional API key override. When provided, this key is forwarded to the
+  underlying LLM provider instead of the key configured in the server
+  environment.
+</ParamField>
+
+### Response
+
+Returns a `text/plain` streaming response. Chunks are yielded as they are produced by the model. Each chunk is a raw text fragment — clients should concatenate them to reconstruct the full response.
+
+```
+The transformer architecture was introduced in the 2017 paper
+"Attention Is All You Need" by Vaswani et al. ...
+```
+
+### Example
+
+```bash
+curl -X POST "http://localhost:8000/stream_completion/search:%20latest%20AI%20news" \
+  --form 'messages=[{"role":"user","content":"Summarise the latest AI news"}]' \
+  --no-buffer
+```
+
+---
+
+## POST /stream_completion_academic/\{query\}
+
+Streams a chat completion that is automatically grounded in arXiv research papers. The endpoint prepends `site:arxiv.org` to the query before performing the DuckDuckGo search, so results are filtered to academic preprints and published papers indexed on arXiv.
+
+**Request format:** `multipart/form-data`  
+**Response format:** `text/plain` (streaming)
+
+### Path Parameters
+
+<ParamField path="query" type="string" required>
+  The academic topic or research question. The endpoint automatically constructs
+  the search query `site:arxiv.org {query}` — you do not need to add the site
+  prefix yourself.
+</ParamField>
+
+### Form Parameters
+
+<ParamField body="messages" type="string" required>
+  A JSON-serialised array of `Message` objects representing the conversation
+  history.
+
+  ```json
+  [{"role": "user", "content": "Summarise recent work on diffusion models"}]
+  ```
+</ParamField>
+
+<ParamField body="files" type="file">
+  One or more file attachments (optional).
+</ParamField>
+
+<ParamField body="api" type="string">
+  Optional API key override forwarded to the LLM provider.
+</ParamField>
+
+### Response
+
+Returns a `text/plain` streaming response grounded in arXiv search results.
+
+### Example
+
+```bash
+curl -X POST "http://localhost:8000/stream_completion_academic/diffusion%20models%20image%20generation" \
+  --form 'messages=[{"role":"user","content":"Summarise recent arXiv papers on diffusion models"}]' \
+  --no-buffer
+```
+
+---
+
+## POST /quick/\{query\}
+
+Non-streaming search and LLM completion. Performs a DuckDuckGo search, builds a prompt from the results, calls the configured LLM, and returns the full response as a JSON object. Use this endpoint when you need the complete answer at once rather than a stream.
+
+**Request format:** `multipart/form-data`  
+**Response format:** `application/json`
+
+### Path Parameters
+
+<ParamField path="query" type="string" required>
+  The search and chat query.
+</ParamField>
+
+### Form Parameters
+
+<ParamField body="messages" type="string" required>
+  A JSON-serialised array of `Message` objects.
+
+  ```json
+  [{"role": "user", "content": "Who won the 2024 Nobel Prize in Physics?"}]
+  ```
+</ParamField>
+
+<ParamField body="files" type="file">
+  One or more file attachments (optional).
+</ParamField>
+
+<ParamField body="api" type="string">
+  Optional API key override.
+</ParamField>
+
+### Response
+
+<ResponseField name="report" type="string">
+  The full LLM-generated answer as a single string.
+</ResponseField>
+
+<ResponseField name="files_received" type="array">
+  Details of any uploaded files. Each element contains:
+  - `filename` (string) — the original filename
+  - `size` (integer) — file size in bytes
+</ResponseField>
+
+<ResponseField name="messages_received" type="array">
+  Echo of the parsed `Message` objects that were supplied in the request.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST "http://localhost:8000/quick/Nobel%20Prize%20Physics%202024" \
+  --form 'messages=[{"role":"user","content":"Who won the 2024 Nobel Prize in Physics?"}]'
+```
+
+**Example response:**
+
+```json
+{
+  "report": "The 2024 Nobel Prize in Physics was awarded to John Hopfield and Geoffrey Hinton...",
+  "files_received": [],
+  "messages_received": [
+    {"role": "user", "content": "Who won the 2024 Nobel Prize in Physics?"}
+  ]
+}
+```
+
+---
+
+## POST /report/\{query\}
+
+Triggers a full multi-agent report generation pipeline. The request passes through a **Planner → Searcher → Reporter** agent chain: the Planner decomposes the query into sub-tasks, the Searcher gathers evidence from the web, and the Reporter synthesises a structured ~2 000-word report. This endpoint is significantly slower than `/quick` but produces a much more comprehensive result.
+
+**Request format:** `multipart/form-data`  
+**Response format:** `application/json`
+
+<Note>
+  Because this endpoint orchestrates multiple LLM calls and web searches, it
+  may take 30–120 seconds to respond depending on query complexity and your LLM
+  provider's latency. Consider it a background job rather than an interactive
+  call.
+</Note>
+
+### Path Parameters
+
+<ParamField path="query" type="string" required>
+  The research question or report topic.
+</ParamField>
+
+### Form Parameters
+
+<ParamField body="messages" type="string" required>
+  A JSON-serialised array of `Message` objects representing the conversation
+  context.
+
+  ```json
+  [{"role": "user", "content": "Write a report on renewable energy trends in 2024"}]
+  ```
+</ParamField>
+
+<ParamField body="files" type="file">
+  One or more file attachments (optional).
+</ParamField>
+
+### Response
+
+<ResponseField name="report" type="string">
+  The full multi-agent generated report as a single Markdown-formatted string.
+</ResponseField>
+
+<ResponseField name="files_received" type="array">
+  Details of any uploaded files (filename + size).
+</ResponseField>
+
+<ResponseField name="messages_received" type="array">
+  Echo of the parsed `Message` objects supplied in the request.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST "http://localhost:8000/report/renewable%20energy%20trends%202024" \
+  --form 'messages=[{"role":"user","content":"Write a comprehensive report on renewable energy trends in 2024"}]'
+```
+
+**Example response:**
+
+```json
+{
+  "report": "# Renewable Energy Trends in 2024\n\n## Executive Summary\n...",
+  "files_received": [],
+  "messages_received": [
+    {
+      "role": "user",
+      "content": "Write a comprehensive report on renewable energy trends in 2024"
+    }
+  ]
+}
+```
+
+---
+
+## GET /news/\{category\}
+
+Returns today's top news headlines for a given category, fetched via DuckDuckGo News.
+
+**Response format:** `application/json`
+
+### Path Parameters
+
+<ParamField path="category" type="string" required>
+  The news category to retrieve. Supported values:
+
+  | Value | Description |
+  |-------|-------------|
+  | `technology` | Tech industry and product news |
+  | `finance` | Markets, economy, and business |
+  | `entertainment` | Film, music, and culture |
+  | `sports` | Sports scores and stories |
+  | `world` | International news |
+  | `health` | Health, medicine, and science |
+</ParamField>
+
+### Response
+
+<ResponseField name="news" type="array">
+  An array of news article objects. Each article contains:
+
+  - `title` (string) — the article headline
+  - `snippet` (string) — a short excerpt or description
+  - `link` (string) — the URL to the full article
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:8000/news/technology
+```
+
+**Example response:**
+
+```json
+{
+  "news": [
+    {
+      "title": "OpenAI Releases GPT-5",
+      "snippet": "OpenAI has announced the release of its latest flagship model...",
+      "link": "https://example.com/openai-gpt5"
+    },
+    {
+      "title": "Apple Unveils New MacBook Pro",
+      "snippet": "Apple today announced a new MacBook Pro with M4 Ultra...",
+      "link": "https://example.com/apple-macbook"
+    }
+  ]
+}
+```

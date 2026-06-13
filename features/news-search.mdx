@@ -1,0 +1,113 @@
+---
+title: "News Search and Category Browsing in Spy Search"
+sidebarTitle: "News Search"
+description: "Fetch today's top news by category using Spy Search's news endpoint, powered by DuckDuckGo's news backend. Supported categories: technology, finance, sports, and more."
+---
+
+The news endpoint retrieves current headlines from DuckDuckGo's news backend, organised by category. It uses the `DuckDuckGoSearchResults` LangChain tool with `backend="news"` and returns up to 8 articles per request, including titles, snippets, links, dates, and source names.
+
+## News Endpoint
+
+**`GET /news/{category}`**
+
+Returns a JSON object containing an array of news articles for the requested category.
+
+### Example request
+
+```bash
+curl http://localhost:8000/news/technology
+```
+
+### Example response
+
+```json
+{
+  "news": [
+    {
+      "title": "OpenAI releases new reasoning model",
+      "snippet": "The company announced a new model capable of multi-step reasoning...",
+      "link": "https://techcrunch.com/2024/...",
+      "date": "2024-11-15T10:30:00",
+      "source": "TechCrunch"
+    },
+    {
+      "title": "Apple unveils next-generation chip",
+      "snippet": "Apple's M4 chip delivers a 40% performance improvement...",
+      "link": "https://theverge.com/2024/...",
+      "date": "2024-11-14T08:00:00",
+      "source": "The Verge"
+    }
+  ]
+}
+```
+
+Each article object contains the fields returned directly by DuckDuckGo's news backend. The `date` field is an ISO 8601 timestamp string.
+
+## Supported Categories
+
+Each category maps to a pre-defined DuckDuckGo search query. The mapping is defined in `DuckSearch.today_new()`:
+
+| Category slug | DuckDuckGo query string |
+|---|---|
+| `technology` | `latest tech AI news` |
+| `finance` | `latest finance market news` |
+| `entertainment` | `latest entertainment news` |
+| `sports` | `latest sports news` |
+| `world` | `latest world news` |
+| `health` | `latest health news` |
+
+If you pass an unrecognised category slug, the engine falls back to `"latest news"`.
+
+### Fetch a specific category
+
+```bash
+# Technology
+curl http://localhost:8000/news/technology
+
+# Finance
+curl http://localhost:8000/news/finance
+
+# Health
+curl http://localhost:8000/news/health
+```
+
+## Frontend Integration
+
+The **Discover** page in the React frontend (`frontend/src/pages/News.tsx`) consumes this endpoint directly. It renders a responsive card grid with article titles, snippets, publication dates, and source badges. Clicking a card opens the original article in a new tab.
+
+**Category navigation** is rendered as a pill-button row using the same six slugs listed in the table above. The icons used per category are:
+
+| Category | Icon |
+|---|---|
+| Technology | TrendingUp |
+| Finance | DollarSign |
+| Entertainment | Gamepad2 |
+| Sports | Trophy |
+| World | Globe |
+| Health | Heart |
+
+The frontend implements a **10-minute client-side cache** using `lastFetchTime`. Switching to a category that was fetched within the last 10 minutes reuses the stored results without making a new network request. Passing `forceRefresh = true` to the internal `fetchNews` function bypasses this check.
+
+```ts
+const tenMinutes = 10 * 60 * 1000;
+if (!forceRefresh && (now - lastFetch) < tenMinutes) {
+  return; // serve from cache
+}
+```
+
+## Rate Limits
+
+DuckDuckGo does not publish an official rate limit for its search backend. However, sending requests too frequently can trigger temporary throttling or empty responses. Guidelines:
+
+- The frontend's built-in 10-minute cache is a reasonable minimum interval for casual browsing.
+- For production deployments or automated pipelines, a **60-second minimum interval** between requests per category is recommended.
+- If the news request fails, the `DuckSearch.today_new()` method catches the exception, logs the error, and returns an empty list — the API response will contain `{"news": []}`.
+
+<Tip>
+Combine news with report generation by passing a headline as part of your query. For example, fetch the top technology headlines, pick one that interests you, then send it to `POST /report/` to get a full research report on that topic with live sources.
+
+```bash
+curl -X POST "http://localhost:8000/report/OpenAI+new+reasoning+model" \
+  -F 'messages=[{"role":"user","content":"OpenAI new reasoning model"}]'
+```
+</Tip>

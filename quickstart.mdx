@@ -1,47 +1,172 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with Spy Search in 5 Minutes"
+sidebarTitle: "Quickstart"
+description: "Install Spy Search, configure your LLM provider, and run your first search query in under 5 minutes using the Python setup script."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+This guide walks you through a local Python installation of Spy Search. By the end you'll have the FastAPI backend and React frontend running, and you'll have submitted your first query.
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+<Tip>
+  Prefer a containerised setup with zero dependency management? Skip to the [Docker Setup](/docker-setup) guide and run the entire stack with a single command.
+</Tip>
 
 ## Prerequisites
 
-Before you begin, you must have:
+Before you begin, make sure you have the following available:
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+- **Python 3.13+** — required by the project runtime (`pyproject.toml` specifies `requires-python = ">=3.12"`)
+- **git** — to clone the repository
+- **Node.js & npm** — for the React frontend (`installation.sh` runs `npm install` inside `frontend/`)
+- **An LLM API key** — for OpenAI, DeepSeek, Gemini, Grok (xAI), or Anthropic; **or** [Ollama](https://ollama.com/) running locally for a fully free setup
+- **`uv`** (optional) — the setup script installs it automatically if not found
 
-## Get started
+## Installation Steps
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
-
+  <Step title="Clone the repository">
     ```bash
-    npm install your-package
+    git clone https://github.com/JasonHonKL/spy-search.git
+    cd spy-search
     ```
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+
+  <Step title="Run the setup script">
+    ```bash
+    python setup.py
+    ```
+
+    This script does the following:
+
+    - Creates a `.env` file pre-populated with placeholder keys for DeepSeek, Gemini, xAI, and OpenAI
+    - Creates the required local directories (`./tmp/screenshot`, `./local_files`)
+    - Creates an empty `messages.json` file used by the agent pipeline
+
+    After `setup.py` completes, run the full dependency installer:
 
     ```bash
-    your-cli init
+    sh installation.sh
     ```
+
+    `installation.sh` will:
+    - Install [`uv`](https://github.com/astral-sh/uv) if it isn't already on your `PATH`
+    - Create and activate a `.venv` virtual environment
+    - Install all Python dependencies from `requirements.txt` via `uv pip install`
+    - Run `playwright install` to download the Chromium browser used for web scraping
+    - Run `npm install --legacy-peer-deps` inside the `frontend/` directory
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+
+  <Step title="Copy and configure config.json">
+    ```bash
+    cp config.example.json config.json
+    ```
+
+    Open `config.json` in your editor. The default example uses OpenRouter to serve a Llama 3.3 70B model via the OpenAI-compatible API:
+
+    ```json
+    {
+      "provider": "openai",
+      "model": "meta-llama/llama-3.3-70b-instruct",
+      "agents": ["reporter"],
+      "db": "./local_files/test",
+      "base_url": "https://openrouter.ai/api/v1",
+      "language": "en"
+    }
+    ```
+
+    | Field | Description |
+    |---|---|
+    | `provider` | LLM provider: `openai`, `deepseek`, `gemini`, `xai`, `anthropic`, or `ollama` |
+    | `model` | Model identifier as expected by the chosen provider |
+    | `agents` | Active agent roles — `["reporter"]` enables the full plan → search → report pipeline |
+    | `db` | Path for the local ChromaDB vector store used by the RAG layer |
+    | `base_url` | Override the provider's default API base URL (useful for OpenRouter or local Ollama) |
+    | `language` | Language code for generated reports (e.g. `"en"`, `"zh"`, `"ja"`) |
+
+    <Note>
+      To use **Ollama** with a locally running model, set `"provider": "ollama"`, point `"base_url"` to `"http://localhost:11434"`, and set `"model"` to any model you have pulled (e.g. `"qwen3:8b"`). No API key is needed.
+
+      ```json
+      {
+        "provider": "ollama",
+        "model": "qwen3:8b",
+        "agents": ["reporter"],
+        "db": "./local_files/test",
+        "base_url": "http://localhost:11434",
+        "language": "en"
+      }
+      ```
+    </Note>
+  </Step>
+
+  <Step title="Set your API key in .env">
+    Open the `.env` file created by `setup.py` and fill in the key for your chosen provider:
+
+    <CodeGroup>
+      ```bash OpenAI / OpenRouter
+      OPENAI_API_KEY=sk-...
+      ```
+
+      ```bash DeepSeek
+      DEEPSEEK_API=your-deepseek-key
+      ```
+
+      ```bash Gemini
+      GEMINI_API=your-gemini-key
+      ```
+
+      ```bash Grok (xAI)
+      XAI_API_KEY=your-xai-key
+      ```
+    </CodeGroup>
+
+    If you are using Ollama, no API key is required — leave the placeholder values as-is.
+  </Step>
+
+  <Step title="Start the backend server">
+    Activate the virtual environment and start the FastAPI backend:
 
     ```bash
-    your-cli start
+    source .venv/bin/activate
+    uvicorn main:app --reload --port 8000
     ```
+
+    You should see Uvicorn confirm it is serving on `http://127.0.0.1:8000`.
+
+    Alternatively, use the bundled run script to start both the backend and the React frontend together:
+
+    ```bash
+    sh run.sh
+    ```
+
+    `run.sh` activates the virtual environment, launches the FastAPI server on port `8000`, and starts the React dev server on port `8080` — both as background processes.
+  </Step>
+
+  <Step title="Open the frontend or call the API">
+    Once both processes are running:
+
+    - **Frontend UI** — open [http://localhost:8080](http://localhost:8080) in your browser
+    - **Backend API docs** — open [http://localhost:8000/docs](http://localhost:8000/docs) for the interactive Swagger UI
   </Step>
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## Quick API Test
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+You can test the search endpoint directly from your terminal without opening the frontend:
+
+```bash
+curl -X POST http://localhost:8000/quick/"what+is+quantum+computing" \
+  -F 'messages=[{"role":"user","content":"what is quantum computing"}]'
+```
+
+A successful response will stream back the Reporter agent's synthesized answer based on live web content.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Docker Setup" icon="docker" href="/docker-setup">
+    Deploy the full stack with Docker Compose — recommended for team or production use.
+  </Card>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Learn how the Planner, Searcher, and Reporter agents work together.
+  </Card>
+</CardGroup>

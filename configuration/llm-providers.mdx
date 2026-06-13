@@ -1,0 +1,281 @@
+---
+title: "Configuring LLM Providers in Spy Search"
+sidebarTitle: "LLM Providers"
+description: "Set up OpenAI, DeepSeek, Gemini, Grok, Anthropic, or Ollama as the LLM backend for Spy Search. Includes API key setup and example configs."
+---
+
+Spy Search supports **6 LLM providers** through the `Factory.get_model()` abstraction in
+`src/factory/factory.py`. Every agent in the pipeline shares the same model instance, so
+you configure your provider once in `config.json` and all agents use it automatically.
+
+```python src/factory/factory.py
+def get_model(provider: str, model: str) -> Model:
+    if provider == "deepseek":
+        return Deepseek(model)
+    if provider == "google" or provider == "gemini":
+        return Gemini(model)
+    if provider == "ollama":
+        return Ollama(model)
+    if provider == "xAI" or provider == "gork":
+        return Gork(model)
+    if provider == "openai" or provider == "gpt":
+        return OpenAI(model)
+```
+
+---
+
+## Provider Setup
+
+<Tabs>
+  <Tab title="OpenAI">
+    **Provider string:** `openai` or `gpt`
+
+    **Environment variable:** `OPENAI_API_KEY`
+
+    The `OpenAI` model class uses the official `openai` Python SDK. Providing a
+    `base_url` in `config.json` redirects all requests to that endpoint instead
+    of the default `api.openai.com` — making this the entry-point for
+    OpenRouter, Azure OpenAI, and other OpenAI-compatible proxies.
+
+    ```json config.json
+    {
+        "provider": "openai",
+        "model": "gpt-4o",
+        "agents": ["searcher", "reporter"],
+        "language": "en"
+    }
+    ```
+
+    ```env .env
+    OPENAI_API_KEY=sk-...
+    ```
+
+    <Tip>
+      Popular `model` values for OpenAI: `gpt-4o`, `gpt-4o-mini`,
+      `gpt-4-turbo`, `o1-mini`.
+    </Tip>
+  </Tab>
+
+  <Tab title="DeepSeek">
+    **Provider string:** `deepseek`
+
+    **Environment variable:** `DEEPSEEK_API`
+
+    The `Deepseek` model class connects to `https://api.deepseek.com` using the
+    OpenAI-compatible SDK.
+
+    ```json config.json
+    {
+        "provider": "deepseek",
+        "model": "deepseek-chat",
+        "agents": ["searcher", "reporter"],
+        "language": "en"
+    }
+    ```
+
+    ```env .env
+    DEEPSEEK_API=sk-...
+    ```
+
+    <Tip>
+      Popular `model` values for DeepSeek: `deepseek-chat`, `deepseek-reasoner`.
+    </Tip>
+  </Tab>
+
+  <Tab title="Gemini">
+    **Provider string:** `google` or `gemini`
+
+    **Environment variable:** `GEMINI_API`
+
+    The `Gemini` model class uses the `google-genai` Python SDK and Google's
+    native chat session API. For `crawl4ai` extraction tasks it also provides an
+    OpenAI-compatible client pointed at Google's OpenAI-compat endpoint.
+
+    ```json config.json
+    {
+        "provider": "gemini",
+        "model": "gemini-2.0-flash",
+        "agents": ["searcher", "reporter"],
+        "language": "en"
+    }
+    ```
+
+    ```env .env
+    GEMINI_API=AIza...
+    ```
+
+    <Tip>
+      Popular `model` values for Gemini: `gemini-2.0-flash`,
+      `gemini-1.5-pro`, `gemini-1.5-flash`.
+    </Tip>
+  </Tab>
+
+  <Tab title="Grok / xAI">
+    **Provider string:** `xAI` or `gork`
+
+    **Environment variable:** `XAI_API_KEY`
+
+    The `Gork` model class connects to xAI's OpenAI-compatible endpoint at
+    `https://api.x.ai/v1`.
+
+    ```json config.json
+    {
+        "provider": "xAI",
+        "model": "grok-beta",
+        "agents": ["searcher", "reporter"],
+        "language": "en"
+    }
+    ```
+
+    ```env .env
+    XAI_API_KEY=xai-...
+    ```
+
+    <Tip>
+      Popular `model` values for xAI: `grok-beta`, `grok-2`,
+      `grok-2-vision-1212`.
+    </Tip>
+  </Tab>
+
+  <Tab title="Ollama">
+    **Provider string:** `ollama`
+
+    **Environment variable:** None — Ollama runs locally and requires no API key.
+
+    The `Ollama` model class communicates with a running Ollama server using the
+    `ollama` Python client. You must have the model pulled locally before
+    starting Spy Search.
+
+    ```json config.json
+    {
+        "provider": "ollama",
+        "model": "qwen3:8b",
+        "agents": ["searcher", "reporter"],
+        "language": "en"
+    }
+    ```
+
+    Pull the model first:
+
+    ```bash
+    ollama pull qwen3:8b
+    ```
+
+    <Note>
+      When Spy Search runs inside Docker, the container cannot reach `localhost`
+      on the host machine. Use `host.docker.internal` instead:
+
+      ```json
+      {
+          "provider": "ollama",
+          "model": "qwen3:8b",
+          "base_url": "http://host.docker.internal:11434",
+          "agents": ["searcher", "reporter"]
+      }
+      ```
+    </Note>
+
+    <Tip>
+      Popular `model` values for Ollama: `qwen3:8b`, `llama3.2`,
+      `deepseek-r1:1.5b`, `mistral`, `phi4`. Browse the full library at
+      [ollama.com/library](https://ollama.com/library).
+    </Tip>
+  </Tab>
+
+  <Tab title="Anthropic">
+    **Provider string:** *(planned — model file present, factory integration pending)*
+
+    **Environment variable:** `ANTHROPIC_API_KEY`
+
+    The Anthropic module (`src/model/anthropic.py`) is present in the codebase
+    and is planned for a future release. Once integrated, it will follow the
+    same pattern as the other providers.
+
+    Prepare your environment now so you're ready when support lands:
+
+    ```env .env
+    ANTHROPIC_API_KEY=sk-ant-...
+    ```
+
+    Anticipated `config.json` shape:
+
+    ```json config.json
+    {
+        "provider": "anthropic",
+        "model": "claude-3-5-sonnet-20241022",
+        "agents": ["searcher", "reporter"],
+        "language": "en"
+    }
+    ```
+
+    <Note>
+      Anthropic is not yet wired into `Factory.get_model()`. Watch the
+      repository's releases for when it becomes available.
+    </Note>
+  </Tab>
+</Tabs>
+
+---
+
+## Environment Variables
+
+All API keys are loaded from a `.env` file in the project root via
+[`python-dotenv`](https://pypi.org/project/python-dotenv/). Create the file
+before starting the server:
+
+```env .env
+# OpenAI / OpenRouter
+OPENAI_API_KEY=sk-...
+
+# DeepSeek
+DEEPSEEK_API=sk-...
+
+# Google Gemini
+GEMINI_API=AIza...
+
+# xAI / Grok
+XAI_API_KEY=xai-...
+
+# Anthropic (future)
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+<Warning>
+  Add `.env` to your `.gitignore`. Never commit API keys to version control.
+</Warning>
+
+Each model class calls `load_dotenv(override=True)` in its constructor, so the
+key is always sourced from the `.env` file at the time the model is
+instantiated, not at import time.
+
+---
+
+## Using OpenRouter
+
+[OpenRouter](https://openrouter.ai) provides a unified API that proxies dozens
+of hosted models — including Llama, Mistral, Claude, and many others — behind a
+single OpenAI-compatible endpoint. To use it, set `provider` to `openai` and
+point `base_url` at OpenRouter:
+
+```json config.json
+{
+    "provider": "openai",
+    "model": "meta-llama/llama-3.3-70b-instruct",
+    "base_url": "https://openrouter.ai/api/v1",
+    "agents": ["searcher", "reporter"],
+    "language": "en"
+}
+```
+
+```env .env
+OPENAI_API_KEY=sk-or-...
+```
+
+The model string follows OpenRouter's `author/model-name` convention. Browse
+available models at [openrouter.ai/models](https://openrouter.ai/models).
+
+<Tip>
+  This is the default configuration shipped in `config.example.json`, making
+  OpenRouter the recommended starting point for new users who want access to
+  many models without managing multiple API accounts.
+</Tip>

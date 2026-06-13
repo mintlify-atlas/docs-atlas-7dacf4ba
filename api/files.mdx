@@ -1,0 +1,276 @@
+---
+title: "File and Folder Management API Endpoints"
+sidebarTitle: "Files API"
+description: "REST endpoints to manage RAG document folders: list, create, select, upload, delete, and download files for local vector search in Spy Search."
+---
+
+Spy Search supports a local Retrieval-Augmented Generation (RAG) workflow. Documents are stored in named folders on the server, and the active folder is used to augment search and chat responses with content from your own files. The endpoints below cover the full lifecycle of RAG folder and file management.
+
+---
+
+## GET /folder_list
+
+Returns all RAG folders and their contents.
+
+**Response format:** `application/json`
+
+### Response
+
+<ResponseField name="files" type="array">
+  An array of folder objects. Each folder object contains:
+
+  - `foldername` (string) — the name of the folder
+  - `contents` (string[]) — list of filenames within the folder
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:8000/folder_list
+```
+
+**Example response:**
+
+```json
+{
+  "files": [
+    {
+      "foldername": "research_papers",
+      "contents": ["transformer_survey.pdf", "llm_scaling.pdf"]
+    },
+    {
+      "foldername": "my_notes",
+      "contents": ["meeting_notes.txt"]
+    }
+  ]
+}
+```
+
+---
+
+## POST /create_folder
+
+Creates a new RAG folder on the server.
+
+**Request format:** `application/json`  
+**Response format:** `application/json`
+
+### Request Body
+
+<ParamField body="filepath" type="string" required>
+  The name or relative path for the new folder to create within the RAG
+  directory.
+
+  Example: `"research_papers"` or `"2024/q1_reports"`
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  `true` if the folder was created successfully, `false` otherwise.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST http://localhost:8000/create_folder \
+  -H "Content-Type: application/json" \
+  -d '{"filepath": "research_papers"}'
+```
+
+**Example response:**
+
+```json
+{
+  "success": true
+}
+```
+
+---
+
+## GET /select_folder
+
+Sets the active RAG folder. After calling this endpoint, subsequent search and chat requests will use documents from the selected folder for retrieval-augmented context.
+
+**Response format:** `application/json`
+
+### Query Parameters
+
+<ParamField query="folder_name" type="string" required>
+  The name of the folder to make active. Must match an existing folder returned
+  by `GET /folder_list`.
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  `true` if the folder was selected successfully.
+</ResponseField>
+
+<ResponseField name="selected_folder" type="string">
+  The name of the folder that was activated.
+</ResponseField>
+
+### Example
+
+```bash
+curl 'http://localhost:8000/select_folder?folder_name=research_papers'
+```
+
+**Example response:**
+
+```json
+{
+  "success": true,
+  "selected_folder": "research_papers"
+}
+```
+
+---
+
+## POST /upload_file
+
+Uploads a file into an existing RAG folder. The file is stored on the server and becomes available for vector indexing and retrieval.
+
+**Request format:** `multipart/form-data`  
+**Response format:** `application/json`
+
+### Form Parameters
+
+<ParamField body="file" type="file" required>
+  The file to upload. Sent as a multipart file field.
+</ParamField>
+
+<ParamField body="filepath" type="string" required>
+  The target folder name where the file should be stored. Must be an existing
+  folder (create it first with `POST /create_folder` if needed).
+
+  Example: `"research_papers"`
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  `true` if the file was uploaded successfully, `false` if the upload failed.
+</ResponseField>
+
+<ResponseField name="filename" type="string">
+  The original filename of the uploaded file.
+</ResponseField>
+
+<ResponseField name="filepath" type="string">
+  The target folder path the file was uploaded to.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST http://localhost:8000/upload_file \
+  -F "file=@/path/to/transformer_survey.pdf" \
+  -F "filepath=research_papers"
+```
+
+**Example response:**
+
+```json
+{
+  "success": true,
+  "filename": "transformer_survey.pdf",
+  "filepath": "research_papers"
+}
+```
+
+**Failed upload response:**
+
+```json
+{
+  "success": false,
+  "error": "Upload failed"
+}
+```
+
+---
+
+## POST /delete_file
+
+Deletes a file from the RAG directory.
+
+**Response format:** `application/json`
+
+### Parameters
+
+<ParamField query="filepath" type="string" required>
+  The path to the file to delete, relative to the RAG root directory.
+
+  Example: `"research_papers/transformer_survey.pdf"`
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  `true` if the file was deleted, `false` if deletion failed.
+</ResponseField>
+
+<ResponseField name="deleted_file" type="string">
+  The path of the file that was deleted (echoed from the request).
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST \
+  "http://localhost:8000/delete_file?filepath=research_papers/transformer_survey.pdf"
+```
+
+**Example response:**
+
+```json
+{
+  "success": true,
+  "deleted_file": "research_papers/transformer_survey.pdf"
+}
+```
+
+**Failed deletion response:**
+
+```json
+{
+  "success": false,
+  "error": "Delete failed"
+}
+```
+
+---
+
+## GET /download_file/\{filepath\}
+
+Downloads a file from the RAG directory as a binary stream. The path accepts forward-slash-separated segments so nested folder structures are supported.
+
+**Response format:** `application/octet-stream`
+
+### Path Parameters
+
+<ParamField path="filepath" type="string" required>
+  The relative path to the file within the RAG directory, including the folder
+  name and filename.
+
+  Example: `research_papers/transformer_survey.pdf`
+
+  The `:path` converter is used internally, so slashes are preserved — you do
+  not need to URL-encode them.
+</ParamField>
+
+### Response
+
+Returns the raw binary content of the file with `Content-Disposition: attachment` set to the filename. An HTTP `404` is returned if the file does not exist.
+
+### Example
+
+```bash
+# Download and save a file
+curl -O http://localhost:8000/download_file/research_papers/transformer_survey.pdf
+
+# Or save to a specific path
+curl -o ~/Downloads/survey.pdf \
+  http://localhost:8000/download_file/research_papers/transformer_survey.pdf
+```

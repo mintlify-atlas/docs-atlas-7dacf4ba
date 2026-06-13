@@ -1,0 +1,195 @@
+---
+title: "Deploy Spy Search with Docker Compose"
+sidebarTitle: "Docker Setup"
+description: "Run the full Spy Search stack — FastAPI backend on port 8000 and React frontend on port 8080 — with a single Docker Compose command."
+---
+
+Docker Compose is the **recommended way to deploy Spy Search** for most users. It bundles the FastAPI backend and React frontend into a single orchestrated stack, handles all Python and Node.js dependencies inside the container, and eliminates the need to manage virtual environments or install Playwright manually on your host machine.
+
+## Prerequisites
+
+- **Docker Desktop** (includes Docker Compose) — [download from docker.com](https://www.docker.com/products/docker-desktop/)
+  - If you are on Linux and installed Docker Engine without Docker Desktop, install the Compose plugin separately:
+    ```bash
+    sudo apt-get install docker-compose-plugin
+    # verify
+    docker compose version
+    ```
+- **An LLM API key** — for OpenAI, DeepSeek, Gemini, Grok (xAI), or Anthropic; **or** [Ollama](https://ollama.com/) running locally for a fully free setup
+
+## Deployment Steps
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/JasonHonKL/spy-search.git
+    cd spy-search
+    ```
+  </Step>
+
+  <Step title="Copy and configure config.json">
+    ```bash
+    cp config.example.json config.json
+    ```
+
+    Edit `config.json` to match your chosen LLM provider. Select the tab below for your setup:
+
+    <Tabs>
+      <Tab title="OpenAI / OpenRouter">
+        The default example routes through OpenRouter using the OpenAI-compatible API, which lets you access hundreds of models (including Llama, Mistral, and GPT-4o) with a single API key:
+
+        ```json
+        {
+          "provider": "openai",
+          "model": "meta-llama/llama-3.3-70b-instruct",
+          "agents": ["reporter"],
+          "db": "./local_files/test",
+          "base_url": "https://openrouter.ai/api/v1",
+          "language": "en"
+        }
+        ```
+
+        To use the native OpenAI API instead, remove the `base_url` field (or set it to `"https://api.openai.com/v1"`) and set `"model"` to an OpenAI model such as `"gpt-4o"`.
+      </Tab>
+
+      <Tab title="Ollama (Local / Free)">
+        If you have Ollama running on your host machine, use the `host.docker.internal` hostname so the container can reach the host network:
+
+        ```json
+        {
+          "provider": "ollama",
+          "model": "qwen3:8b",
+          "agents": ["reporter"],
+          "db": "./local_files/test",
+          "base_url": "http://host.docker.internal:11434",
+          "language": "en"
+        }
+        ```
+
+        Make sure the model is already pulled on your host before starting the container:
+
+        ```bash
+        ollama pull qwen3:8b
+        ```
+
+        No API key is required for Ollama.
+      </Tab>
+    </Tabs>
+
+    | Config Field | Description |
+    |---|---|
+    | `provider` | LLM provider: `openai`, `deepseek`, `gemini`, `xai`, `anthropic`, or `ollama` |
+    | `model` | Model identifier as expected by the provider |
+    | `agents` | Active agent roles — `["reporter"]` enables the full pipeline |
+    | `db` | Path for the local ChromaDB vector store (resolved inside the container) |
+    | `base_url` | Provider API base URL — **must be** `http://host.docker.internal:11434` for Ollama inside Docker |
+    | `language` | Output language code: `"en"`, `"zh"`, `"ja"`, etc. |
+  </Step>
+
+  <Step title="Set your API key">
+    Create a `.env` file in the project root with your provider's API key:
+
+    <CodeGroup>
+      ```bash OpenAI / OpenRouter
+      OPENAI_API_KEY=sk-...
+      ```
+
+      ```bash DeepSeek
+      DEEPSEEK_API=your-deepseek-key
+      ```
+
+      ```bash Gemini
+      GEMINI_API=your-gemini-key
+      ```
+
+      ```bash Grok (xAI)
+      XAI_API_KEY=your-xai-key
+      ```
+    </CodeGroup>
+
+    If you are using Ollama, you can create an empty `.env` file or skip this step entirely — no key is needed.
+  </Step>
+
+  <Step title="Build and start the stack">
+    Run the following from the project root:
+
+    ```bash
+    docker-compose up --build
+    ```
+
+    The `--build` flag ensures Docker rebuilds the images with the latest code and dependencies. On first run this will take a few minutes while layers are downloaded and compiled.
+
+    To run the stack **in the background** (detached mode):
+
+    ```bash
+    docker-compose up -d --build
+    ```
+
+    Check that both services are healthy:
+
+    ```bash
+    docker-compose ps
+    ```
+  </Step>
+
+  <Step title="Access the application">
+    Once the stack is up, both services are immediately available:
+
+    | Service | URL |
+    |---|---|
+    | **Backend API** | [http://localhost:8000](http://localhost:8000) |
+    | **Interactive API Docs** | [http://localhost:8000/docs](http://localhost:8000/docs) |
+    | **React Frontend** | [http://localhost:8080](http://localhost:8080) |
+
+    Open [http://localhost:8080](http://localhost:8080) in your browser to start using the search UI, or call the API directly:
+
+    ```bash
+    curl -X POST http://localhost:8000/quick/"what+is+quantum+computing" \
+      -F 'messages=[{"role":"user","content":"what is quantum computing"}]'
+    ```
+  </Step>
+</Steps>
+
+## Port Reference
+
+| Port | Service | Description |
+|---|---|---|
+| `8000` | Backend API | FastAPI application served by Uvicorn |
+| `8080` | React Frontend | Vite-built React UI |
+
+## Configuration Hot-Reload
+
+`config.json` is **volume-mounted** into the container, which means any changes you make to the file on your host are immediately reflected inside the running container — no restart is required. This lets you switch models or providers on the fly during development.
+
+<Note>
+  **Ollama users:** The `base_url` in your `config.json` **must** be set to `http://host.docker.internal:11434` when running inside Docker. Using `http://localhost:11434` will not work because `localhost` inside the container refers to the container itself, not your host machine. `host.docker.internal` is the correct DNS name that Docker provides for reaching services on the host from within a container.
+</Note>
+
+## Stopping the Stack
+
+To stop all running services:
+
+```bash
+docker-compose down
+```
+
+To stop and also remove the named volumes (clears the ChromaDB vector store):
+
+```bash
+docker-compose down -v
+```
+
+<Warning>
+  Running `docker-compose down -v` will permanently delete all locally indexed search data stored in the ChromaDB volume. Only use this flag if you want a completely clean slate.
+</Warning>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Understand the Planner → Searcher → Reporter agent pipeline.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Prefer a local Python install? Follow the 5-minute quickstart guide.
+  </Card>
+</CardGroup>

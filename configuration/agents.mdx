@@ -1,0 +1,194 @@
+---
+title: "Spy Search Agent Configuration"
+sidebarTitle: "Agents"
+description: "Choose and configure the AI agents that power Spy Search: Planner, Searcher, Reporter, and Local Retrieval. Each agent handles a specific role in the search pipeline."
+---
+
+Spy Search is built around a multi-agent pipeline. The **`agents`** array in
+`config.json` controls which agents are activated for each query. You list only
+the processing and output agents you want — the Planner is always created
+internally and coordinates the rest.
+
+```json config.json
+{
+    "agents": ["searcher", "reporter"]
+}
+```
+
+---
+
+## Available Agents
+
+<CardGroup cols={2}>
+  <Card title="Reporter" icon="file-lines">
+    **Agent ID:** `reporter`
+
+    **Class:** `Reporter`
+
+    Synthesizes a long-form, structured report from all data gathered during a
+    pipeline run. This is the primary output agent — it takes the Planner's
+    collected context and produces the final answer streamed back to the user.
+
+    **Status:** ✅ Active
+  </Card>
+
+  <Card title="Searcher" icon="magnifying-glass">
+    **Agent ID:** `searcher`
+
+    **Class:** `Quick_searcher`
+
+    Performs live web searches using DuckDuckGo. The Planner delegates search
+    sub-tasks to this agent, which fetches and extracts content from relevant
+    pages before passing results back into the pipeline.
+
+    **Status:** ✅ Active
+  </Card>
+
+  <Card title="Local Retrieval" icon="database">
+    **Agent ID:** `local-retrieval`
+
+    **Class:** `RAG_agent`
+
+    Queries a local [ChromaDB](https://www.trychroma.com/) vector store built
+    from files in the directory specified by `db` in `config.json`. Use this
+    agent to ground answers in your own documents without an internet
+    connection.
+
+    **Status:** ✅ Active
+  </Card>
+
+  <Card title="Executor" icon="terminal">
+    **Agent ID:** `executor`
+
+    **Class:** `Executor` *(planned)*
+
+    A future agent designed to run tool calls and take programmatic actions on
+    behalf of the user. The UI already exposes the checkbox for this agent, but
+    it is disabled pending implementation.
+
+    **Status:** 🚧 Disabled
+  </Card>
+</CardGroup>
+
+---
+
+## The Planner Agent
+
+The **Planner** (`src/agent/planner.py`) is the pipeline orchestrator. It is
+**always instantiated internally** by the backend — you do not include
+`"planner"` in the `agents` array, and the UI intentionally hides it from the
+agent selection checkboxes.
+
+The Planner is responsible for:
+
+- Decomposing the user's query into sub-tasks
+- Dispatching those sub-tasks to the configured agents (Searcher, Local Retrieval, etc.)
+- Aggregating results and handing them to the Reporter
+
+Even if you run with `"agents": ["reporter"]` only, the Planner is still created
+— it simply has no search delegates to call.
+
+---
+
+## Common Configurations
+
+<Tabs>
+  <Tab title="Report only (fast)">
+    Skips all search steps. The LLM answers directly from its training data.
+    Fastest option, no external calls made.
+
+    ```json config.json
+    {
+        "provider": "openai",
+        "model": "gpt-4o",
+        "agents": ["reporter"],
+        "language": "en"
+    }
+    ```
+  </Tab>
+
+  <Tab title="Search + Report">
+    The recommended default. The Searcher fetches live web results, and the
+    Reporter synthesizes them into a structured answer.
+
+    ```json config.json
+    {
+        "provider": "openai",
+        "model": "gpt-4o",
+        "agents": ["searcher", "reporter"],
+        "language": "en"
+    }
+    ```
+  </Tab>
+
+  <Tab title="Local Document Search">
+    Use your own documents as the knowledge source. Point `db` at the directory
+    containing your files, enable the `local-retrieval` agent, and the
+    RAG_agent will embed and query them via ChromaDB.
+
+    ```json config.json
+    {
+        "provider": "ollama",
+        "model": "qwen3:8b",
+        "agents": ["local-retrieval", "reporter"],
+        "db": "./local_files/my_docs",
+        "language": "en"
+    }
+    ```
+  </Tab>
+
+  <Tab title="Search + Local + Report">
+    Combines live web search with local document retrieval for the most
+    comprehensive answers.
+
+    ```json config.json
+    {
+        "provider": "openai",
+        "model": "gpt-4o",
+        "agents": ["searcher", "local-retrieval", "reporter"],
+        "db": "./local_files/my_docs",
+        "language": "en"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Changing Agents at Runtime
+
+You can update the active agent list without restarting the server by calling
+the `POST /agents_selection` endpoint. The backend writes the new configuration
+to `config.json` immediately.
+
+```bash
+curl -X POST http://localhost:8000/agents_selection \
+  -H "Content-Type: application/json" \
+  -d '{
+    "agents": ["searcher", "reporter"],
+    "provider": "openai",
+    "model": "gpt-4o"
+  }'
+```
+
+See the [API — Agents](/api/agents) reference for the full request/response
+schema.
+
+---
+
+## UI Configuration
+
+The **Settings** page in the React frontend exposes the same configuration
+through the `AgentConfig` panel. It:
+
+- Fetches the current config on load via `GET /get_config`
+- Renders checkboxes for each agent (`searcher`, `local-retrieval`, `reporter`; disabled agents are shown greyed-out)
+- Provides a provider dropdown (`openai`, `grok`, `deepseek`, `ollama`) and a free-text model name input
+- Exposes a **Manage Database/Folders** button for selecting the RAG source directory
+- Saves the new config via `onAgentConfigSave`, which calls `POST /agents_selection`
+
+<Note>
+  The UI enforces that `reporter` is always included — if you deselect it, the
+  Save action re-adds it automatically before submitting. This mirrors the
+  backend behaviour where `reporter` is the required output agent.
+</Note>
